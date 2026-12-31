@@ -52,54 +52,73 @@ export function activatePreview(context: vscode.ExtensionContext, onPdf: vscode.
     const updated = new vscode.EventEmitter<void>();
     let model: Awaited<ReturnType<typeof headings>> | undefined;
     const artifacts = new Map<string, Artifact>();
-    let panel: vscode.WebviewPanel | undefined;
-    let ready = false;
     let current: vscode.TextEditor | undefined;
     let selected: Heading | undefined;
     let displayed: Artifact | undefined;
     let generation = 0;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    let message: PreviewMessage | undefined;
+    function previewTab(id: string, closed?: () => void) {
+        let panel: vscode.WebviewPanel | undefined;
+        let ready = false;
+        let message: PreviewMessage | undefined;
 
-    function send(data: PreviewMessage) {
-        message = data;
-        if (ready) void panel?.webview.postMessage(data);
-    }
-
-    function open() {
-        if (panel) {
-            if (!panel.visible) panel.reveal(panel.viewColumn, true);
-            return;
+        function flush() {
+            if (ready && panel?.visible && message) void panel.webview.postMessage(message);
         }
-        panel = vscode.window.createWebviewPanel('typstWorkshop.preview', 'Preview',
-            { viewColumn: vscode.ViewColumn.Beside, preserveFocus: true },
-            { enableScripts: true, retainContextWhenHidden: true, localResourceRoots: [dist] });
-        let visible = panel.visible;
-        panel.onDidChangeViewState(event => {
-            const restored = !visible && event.webviewPanel.visible;
-            visible = event.webviewPanel.visible;
-            if (restored && ready && message) void event.webviewPanel.webview.postMessage(message);
-        });
-        panel.onDidDispose(() => {
-            panel = undefined;
-            ready = false;
-            displayed = undefined;
-            message = undefined;
-        });
-        panel.webview.onDidReceiveMessage(data => {
-            if (data !== 'ready' || ready) return;
-            ready = true;
-            if (message) void panel?.webview.postMessage(message);
-        });
-        panel.webview.html = shell(panel.webview, dist);
+
+        function open(column?: vscode.ViewColumn) {
+            if (panel) {
+                if (!panel.visible) panel.reveal(panel.viewColumn, true);
+                return;
+            }
+            panel = vscode.window.createWebviewPanel(id, 'Preview',
+                { viewColumn: column ?? vscode.ViewColumn.Beside, preserveFocus: true },
+                { enableScripts: true, retainContextWhenHidden: true, localResourceRoots: [dist] });
+            let visible = panel.visible;
+            panel.onDidChangeViewState(event => {
+                const restored = !visible && event.webviewPanel.visible;
+                visible = event.webviewPanel.visible;
+                if (restored) flush();
+            });
+            panel.onDidDispose(() => {
+                panel = undefined;
+                ready = false;
+                message = undefined;
+                closed?.();
+            });
+            panel.webview.onDidReceiveMessage(data => {
+                if (data !== 'ready' || ready) return;
+                ready = true;
+                flush();
+            });
+            panel.webview.html = shell(panel.webview, dist);
+        }
+
+        return {
+            open,
+            get panel() { return panel; },
+            get message() { return message; },
+            send(data: PreviewMessage) {
+                message = data;
+                flush();
+            },
+            jump(index: number) {
+                if (message?.kind !== 'pdf') return;
+                message.heading = index;
+                if (ready && panel?.visible) void panel.webview.postMessage({ kind: 'jump', heading: index });
+            },
+            dispose() { panel?.dispose(); }
+        };
     }
+
+    const pdf = previewTab('typstWorkshop.preview', () => { displayed = undefined; });
+    const markdown = previewTab('typstWorkshop.markdown');
+    context.subscriptions.push(pdf, markdown);
 
     function jump(heading: Heading) {
-        if (message?.kind !== 'pdf' || !model) return;
+        if (!model) return;
         const index = model.ordered.indexOf(heading);
-        if (index < 0) return;
-        message.heading = index;
-        if (ready) void panel?.webview.postMessage({ kind: 'jump', heading: index });
+        if (index >= 0) pdf.jump(index);
     }
 
     function follow(editor: vscode.TextEditor) {
@@ -119,10 +138,13 @@ export function activatePreview(context: vscode.ExtensionContext, onPdf: vscode.
         const config = vscode.workspace.getConfiguration('typstWorkshop', doc.uri);
         const switched = editor !== current;
         current = editor;
-        if (manual || (switched && config.get('autoPreview', true))) open();
-        if (doc.languageId === 'markdown') {
+        const isMarkdown = doc.languageId === 'markdown';
+        const tab = isMarkdown ? markdown : pdf;
+        const companion = isMarkdown ? pdf : markdown;
+        if (manual || (switched && config.get('autoPreview', true))) tab.open(companion.panel?.viewColumn);
+        const panel = tab.panel;
+        if (isMarkdown) {
             if (!panel) return;
-            displayed = undefined;
             panel.title = path.basename(doc.fileName) + ' — Preview';
             const folder = vscode.Uri.file(path.dirname(doc.fileName));
             panel.webview.options = { enableScripts: true, localResourceRoots: [dist, folder] };
@@ -135,18 +157,18 @@ export function activatePreview(context: vscode.ExtensionContext, onPdf: vscode.
                 }
                 return self.renderToken(tokens, idx, options);
             };
-            send({ kind: 'markdown', html: renderer.render(doc.getText()) });
+            markdown.send({ kind: 'markdown', html: renderer.render(doc.getText()) });
             return;
         }
         if (switched && panel && !displayed) {
-            send({ kind: 'status', text: 'Resolving Typst document…' });
+            pdf.send({ kind: 'status', text: 'Resolving Typst document…' });
         }
         const root = await resolveRoot(doc.uri);
         if (token !== generation) return;
         if (!root) {
             model = undefined;
             updated.fire();
-            send({ kind: 'status', text: 'Select a Typst root to preview.' });
+            pdf.send({ kind: 'status', text: 'Select a Typst root to preview.' });
             return;
         }
         const artifact = artifacts.get(root.fsPath);
@@ -160,27 +182,27 @@ export function activatePreview(context: vscode.ExtensionContext, onPdf: vscode.
         panel.title = path.basename(root.fsPath) + ' — PDF';
         if (!artifact) {
             displayed = undefined;
-            send({ kind: 'status', text: 'Waiting for a successful Typst build.' });
+            pdf.send({ kind: 'status', text: 'Waiting for a successful Typst build.' });
             return;
         }
         const target = config.get('followHeadings', true) && selected &&
-            (message?.kind !== 'pdf' || old?.id !== selected.id) ? selected : undefined;
-        if (displayed === artifact && message?.kind === 'pdf') {
+            (pdf.message?.kind !== 'pdf' || old?.id !== selected.id) ? selected : undefined;
+        if (displayed === artifact && pdf.message?.kind === 'pdf') {
             if (target) jump(target);
             return;
         }
         // A Node Buffer can arrive as a JSON object in the webview. Send a plain typed array.
         const bytes = Uint8Array.from(await readFile(artifact.pdf.fsPath));
-        if (token !== generation || !panel) return;
+        if (token !== generation || panel !== pdf.panel) return;
         displayed = artifact;
-        send({ kind: 'pdf', key: root.toString(), bytes, titles: next.ordered.map(item => item.title),
+        pdf.send({ kind: 'pdf', key: root.toString(), bytes, titles: next.ordered.map(item => item.title),
             heading: target ? next.ordered.indexOf(target) : undefined });
     }
 
     function refresh(editor = vscode.window.activeTextEditor, manual = false) {
         if (!editor) return;
         void show(editor, manual).catch(error => {
-            if (current === editor) send({ kind: 'status', text: String(error) });
+            if (current === editor) (editor.document.languageId === 'markdown' ? markdown : pdf).send({ kind: 'status', text: String(error) });
         });
     }
 
@@ -216,7 +238,7 @@ export function activatePreview(context: vscode.ExtensionContext, onPdf: vscode.
         vscode.window.onDidChangeActiveTextEditor(editor => refresh(editor)),
         vscode.workspace.onDidGrantWorkspaceTrust(() => refresh()),
         vscode.workspace.onDidChangeTextDocument(event => {
-            if (event.document === current?.document && event.document.languageId === 'markdown' && panel) {
+            if (event.document === current?.document && event.document.languageId === 'markdown' && markdown.panel) {
                 clearTimeout(timer);
                 timer = setTimeout(() => refresh(current), 120);
             }
@@ -229,7 +251,6 @@ export function activatePreview(context: vscode.ExtensionContext, onPdf: vscode.
         { dispose() {
             generation++;
             clearTimeout(timer);
-            panel?.dispose();
         } }
     );
     refresh();
