@@ -8,9 +8,11 @@ const bridge = acquireVsCodeApi();
 const base = document.querySelector('meta[name=assets]')!.getAttribute('content')!;
 const main = document.querySelector('main')!;
 const toolbar = document.querySelector('header')!;
-const positions = new Map<string, { scroll: number; zoom: number }>();
+const positions = new Map<string, { scroll: number; zoom: number; mode: string }>();
 let key = '';
 let zoom = 1;
+let mode = "manual";
+const zoomMode = toolbar.querySelector("select")!;
 let revision = 0;
 // A status message can arrive between two builds. Keep the
 // teardown barrier until PDF.js releases the shared worker port.
@@ -44,7 +46,7 @@ function loadPdf(bytes: Uint8Array) {
 }
 
 function clear() {
-    if (key && pages.length) positions.set(key, { scroll: window.scrollY, zoom });
+    if (key && pages.length) positions.set(key, { scroll: window.scrollY, zoom, mode });
     revision++;
     observer?.disconnect();
     if (loading) released = loading.destroy();
@@ -76,6 +78,10 @@ async function render(pdf: PDFDocumentProxy, scroll: number) {
     observer?.disconnect();
     const first = await pdf.getPage(1);
     if (version !== revision) return;
+    const unscaled = first.getViewport({ scale: 1 });
+    if (mode === 'width') zoom = Math.max(0.1, (window.innerWidth - 24) / unscaled.width);
+    if (mode === 'page') zoom = Math.max(0.1, Math.min((window.innerWidth - 24) / unscaled.width, (window.innerHeight - toolbar.offsetHeight - 24) / unscaled.height));
+    if (mode === 'actual') zoom = 1;
     const size = first.getViewport({ scale: zoom });
     const visible = new Set<Element>();
     async function paint(element: HTMLElement) {
@@ -141,6 +147,8 @@ async function receive(message: PreviewMessage) {
     pending = message.heading;
     const state = positions.get(key);
     zoom = state?.zoom ?? 1;
+    mode = state?.mode ?? "manual";
+    zoomMode.value = mode;
     main.textContent = 'Loading PDF…';
     worker ??= startWorker();
     await Promise.all([worker, released]);
@@ -186,6 +194,8 @@ async function receive(message: PreviewMessage) {
 toolbar.querySelectorAll<HTMLButtonElement>('button[value]').forEach(button => {
     button.onclick = () => {
         if (!active) return;
+        mode = "manual";
+        zoomMode.value = mode;
         const old = zoom;
         zoom = Math.max(0.4, Math.min(3, zoom + Number(button.value)));
         void render(active, window.scrollY * zoom / old);
@@ -242,6 +252,15 @@ window.addEventListener('keydown', event => {
         event.preventDefault();
         navigate(event.shiftKey ? -1 : 1);
     }
+});
+zoomMode.onchange = () => {
+    mode = zoomMode.value;
+    if (active) void render(active, window.scrollY);
+};
+let resizeTimer: ReturnType<typeof setTimeout>;
+window.addEventListener('resize', () => {
+    clearTimeout(resizeTimer);
+    if (active && mode !== 'manual') resizeTimer = setTimeout(() => { if (active) void render(active, window.scrollY); }, 100);
 });
 window.addEventListener('message', event => {
     const expected = revision + (event.data.kind === 'jump' ? 0 : 1);
