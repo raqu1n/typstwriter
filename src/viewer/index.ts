@@ -13,6 +13,7 @@ let key = '';
 let zoom = 1;
 let mode = "manual";
 const zoomMode = toolbar.querySelector("select")!;
+const zoomInput = toolbar.querySelector<HTMLInputElement>('.zoom-value input')!;
 let revision = 0;
 // A status message can arrive between two builds. Keep the
 // teardown barrier until PDF.js releases the shared worker port.
@@ -46,7 +47,7 @@ function loadPdf(bytes: Uint8Array) {
 }
 
 function clear() {
-    if (key && pages.length) positions.set(key, { scroll: window.scrollY, zoom, mode });
+    if (key && pages.length) positions.set(key, { scroll: main.scrollTop, zoom, mode });
     revision++;
     observer?.disconnect();
     if (loading) released = loading.destroy();
@@ -69,7 +70,7 @@ async function reveal(pdf: PDFDocumentProxy, index: number) {
     const viewport = page.getViewport({ scale: zoom });
     const offset = target[1]?.name === 'XYZ' && typeof target[3] === 'number'
         ? viewport.convertToViewportPoint(target[2] ?? 0, target[3])[1] : 0;
-    window.scrollTo(0, pages[number].offsetTop + offset - toolbar.offsetHeight - 8);
+    main.scrollTo(0, pages[number].offsetTop + offset - 8);
     pending = undefined;
 }
 
@@ -78,9 +79,10 @@ async function render(pdf: PDFDocumentProxy, scroll: number) {
     observer?.disconnect();
     const first = await pdf.getPage(1);
     if (version !== revision) return;
+    toolbar.hidden = false;
     const unscaled = first.getViewport({ scale: 1 });
-    if (mode === 'width') zoom = Math.max(0.1, (window.innerWidth - 24) / unscaled.width);
-    if (mode === 'page') zoom = Math.max(0.1, Math.min((window.innerWidth - 24) / unscaled.width, (window.innerHeight - toolbar.offsetHeight - 24) / unscaled.height));
+    if (mode === 'width') zoom = Math.max(0.1, (main.clientWidth - 24) / unscaled.width);
+    if (mode === 'page') zoom = Math.max(0.1, Math.min((main.clientWidth - 24) / unscaled.width, (main.clientHeight - 24) / unscaled.height));
     if (mode === 'actual') zoom = 1;
     const size = first.getViewport({ scale: zoom });
     const visible = new Set<Element>();
@@ -116,7 +118,7 @@ async function render(pdf: PDFDocumentProxy, scroll: number) {
                 element.replaceChildren();
             }
         }
-    }, { rootMargin: '600px' });
+    }, { root: main, rootMargin: '600px' });
     pages = Array.from({ length: pdf.numPages }, (_, index) => {
         const element = document.createElement('section');
         element.dataset.page = String(index + 1);
@@ -126,9 +128,8 @@ async function render(pdf: PDFDocumentProxy, scroll: number) {
         return element;
     });
     main.replaceChildren(...pages);
-    toolbar.hidden = false;
-    toolbar.querySelector('output')!.textContent = Math.round(zoom * 100) + '%';
-    window.scrollTo(0, scroll);
+    zoomInput.value = String(Math.round(zoom * 100));
+    main.scrollTo(0, scroll);
     if (pending !== undefined) await reveal(pdf, pending);
 }
 
@@ -189,7 +190,7 @@ async function receive(message: PreviewMessage) {
     });
     active = pdf;
     await render(pdf, state?.scroll ?? 0);
-    if (!searchInput.hidden && searchInput.value) void search();
+    if (searchInput.value) void search();
 }
 
 toolbar.querySelectorAll<HTMLButtonElement>('button[value]').forEach(button => {
@@ -199,8 +200,33 @@ toolbar.querySelectorAll<HTMLButtonElement>('button[value]').forEach(button => {
         zoomMode.value = mode;
         const old = zoom;
         zoom = Math.max(0.4, Math.min(3, zoom + Number(button.value)));
-        void render(active, window.scrollY * zoom / old);
+        void render(active, main.scrollTop * zoom / old);
     };
+});
+
+function applyZoomInput() {
+    const value = zoomInput.value.trim().replace(/%$/, '').trim();
+    const percentage = Number(value);
+    if (!active || !value || !Number.isFinite(percentage) || percentage <= 0) {
+        zoomInput.value = String(Math.round(zoom * 100));
+        return;
+    }
+    const old = zoom;
+    zoom = Math.max(0.1, Math.min(5, percentage / 100));
+    zoomInput.value = String(Math.round(zoom * 100));
+    mode = 'manual';
+    zoomMode.value = mode;
+    void render(active, main.scrollTop * zoom / old);
+}
+zoomInput.addEventListener('change', applyZoomInput);
+zoomInput.addEventListener('keydown', event => {
+    if (event.key === 'Enter') {
+        event.preventDefault();
+        zoomInput.blur();
+    } else if (event.key === 'Escape') {
+        zoomInput.value = String(Math.round(zoom * 100));
+        zoomInput.blur();
+    }
 });
 
 const searchInput = toolbar.querySelector<HTMLInputElement>('input[type=search]')!;
@@ -272,7 +298,8 @@ async function search() {
         }
     }
     matches = found;
-    searchCount.textContent = matches.length ? '1 / ' + matches.length : '0 matches';
+    searchCount.textContent = query ? (matches.length ? '1 / ' + matches.length : 'No results') : '';
+    previous.disabled = next.disabled = matches.length === 0;
     await refreshHighlights();
     if (matches.length) pages[matches[0].page]?.scrollIntoView();
 }
@@ -289,14 +316,12 @@ next.onclick = () => navigate(1);
 window.addEventListener('keydown', event => {
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'f') {
         event.preventDefault();
-        searchInput.hidden = previous.hidden = next.hidden = false;
         searchInput.focus();
-    } else if (event.key === 'Escape' && !searchInput.hidden) {
-        searchInput.hidden = previous.hidden = next.hidden = true;
-        searchCount.textContent = '';
-        searchRevision++;
-        matches = [];
-        void refreshHighlights();
+        searchInput.select();
+    } else if (event.key === 'Escape' && document.activeElement === searchInput) {
+        searchInput.value = '';
+        void search();
+        searchInput.blur();
     } else if (event.key === 'Enter' && document.activeElement === searchInput) {
         event.preventDefault();
         navigate(event.shiftKey ? -1 : 1);
@@ -304,12 +329,12 @@ window.addEventListener('keydown', event => {
 });
 zoomMode.onchange = () => {
     mode = zoomMode.value;
-    if (active) void render(active, window.scrollY);
+    if (active) void render(active, main.scrollTop);
 };
 let resizeTimer: ReturnType<typeof setTimeout>;
 window.addEventListener('resize', () => {
     clearTimeout(resizeTimer);
-    if (active && mode !== 'manual') resizeTimer = setTimeout(() => { if (active) void render(active, window.scrollY); }, 100);
+    if (active && mode !== 'manual') resizeTimer = setTimeout(() => { if (active) void render(active, main.scrollTop); }, 100);
 });
 window.addEventListener('message', event => {
     const expected = revision + (event.data.kind === 'jump' ? 0 : 1);

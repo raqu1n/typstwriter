@@ -14,17 +14,40 @@ function shell(view: vscode.Webview, dist: vscode.Uri) {
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src ${view.cspSource}; worker-src blob: ${view.cspSource}; connect-src ${view.cspSource}; img-src ${view.cspSource} data:; style-src 'unsafe-inline'; font-src blob: data:">
 <meta name="assets" content="${assets}/pdfjs">
 <style>
-body { padding:0; overflow-anchor:none }
-header { position:sticky; top:0; padding:6px; background:var(--vscode-editor-background); z-index:1 }
-button { color:var(--vscode-button-foreground); background:var(--vscode-button-background); border:0; padding:4px 12px }
-main { padding:12px; overflow-wrap:anywhere }
+body { margin:0; padding:0; height:100vh; display:flex; flex-direction:column; overflow:hidden; color:var(--vscode-foreground); }
+header { flex:none; display:flex; flex-wrap:wrap; align-items:center; gap:8px;
+  padding:6px 10px; background:var(--vscode-editor-background); border-bottom:1px solid var(--vscode-panel-border, transparent); }
+header[hidden] { display:none; }
+.zoom-controls, .search-controls { display:flex; align-items:center; gap:2px; min-width:0; }
+.search-controls { margin-left:auto; }
+button { min-width:28px; height:28px; border:0; border-radius:4px; background:transparent;
+  color:var(--vscode-icon-foreground, var(--vscode-foreground)); font-size:16px; cursor:pointer; }
+button:hover:not(:disabled) { background:var(--vscode-toolbar-hoverBackground); }
+button:disabled { opacity:.4; cursor:default; }
+button:focus-visible, input:focus-visible, select:focus-visible { outline:1px solid var(--vscode-focusBorder); outline-offset:-1px; }
+ .zoom-value { position:relative; display:flex; align-items:center; }
+.zoom-value input { width:52px; padding:0 15px 0 4px; text-align:right; font-size:12px; font-variant-numeric:tabular-nums; }
+.zoom-value span { position:absolute; right:5px; font-size:12px; pointer-events:none; }
+input, select { box-sizing:border-box; height:28px; border:1px solid var(--vscode-input-border, transparent);
+  border-radius:5px; padding:0 8px; background:var(--vscode-input-background); color:var(--vscode-input-foreground); font:inherit; }
+select { background:var(--vscode-dropdown-background); color:var(--vscode-dropdown-foreground); border-color:var(--vscode-dropdown-border, transparent); }
+input::placeholder { color:var(--vscode-input-placeholderForeground); }
+ .search-field { position:relative; display:flex; align-items:center; min-width:0; }
+.search-icon { position:absolute; left:10px; width:11px; height:11px; box-sizing:border-box;
+  border:1.5px solid var(--vscode-input-placeholderForeground); border-radius:50%; pointer-events:none; }
+.search-icon::after { content:""; position:absolute; width:5px; height:1.5px; right:-4px; bottom:-2px;
+  background:var(--vscode-input-placeholderForeground); transform:rotate(45deg); border-radius:1px; }
+input[type=search] { width:180px; min-width:90px; padding-left:30px; }
+#matches { padding:0 4px; color:var(--vscode-descriptionForeground); font-size:12px; white-space:nowrap; }
+main { position:relative; flex:1; min-height:0; overflow:auto; overflow-anchor:none; padding:12px; overflow-wrap:anywhere }
 section { position:relative; margin:0 auto 12px; background:white }
 canvas { display:block; width:100% }
 </style></head>
-<body><header hidden><button value="-0.2" aria-label="Zoom out">−</button>
-<output></output> <button value="0.2" aria-label="Zoom in">+</button>
-<select aria-label="Zoom mode"><option value="manual">Custom</option><option value="width">Fit Width</option><option value="page">Fit Page</option><option value="actual">Actual Size</option></select>
-<input type="search" aria-label="Search PDF" placeholder="Find in PDF" hidden><span id="matches"></span><button id="previous" hidden aria-label="Previous match">↑</button><button id="next" hidden aria-label="Next match">↓</button></header>
+<body><header hidden aria-label="PDF toolbar">
+<div class="zoom-controls"><button value="-0.2" aria-label="Zoom out" title="Zoom out">−</button>
+<label class="zoom-value"><input type="text" inputmode="decimal" aria-label="Zoom percentage" title="Zoom percentage"><span aria-hidden="true">%</span></label><button value="0.2" aria-label="Zoom in" title="Zoom in">+</button>
+<select aria-label="Zoom mode"><option value="manual">Custom</option><option value="width">Fit Width</option><option value="page">Fit Page</option><option value="actual">Actual Size</option></select></div>
+<div class="search-controls"><div class="search-field"><span class="search-icon" aria-hidden="true"></span><input type="search" aria-label="Search PDF" placeholder="Find in PDF"></div><span id="matches" role="status" aria-live="polite"></span><button id="previous" disabled aria-label="Previous match" title="Previous match">↑</button><button id="next" disabled aria-label="Next match" title="Next match">↓</button></div></header>
 <main></main><script type="module" src="${assets}/viewer.js"></script></body></html>`;
 }
 
