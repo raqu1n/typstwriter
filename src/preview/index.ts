@@ -33,7 +33,8 @@ async function headings(root: vscode.Uri) {
     const sandbox = sandboxFor(root);
     return outline(root.fsPath, async file => {
         try {
-            return await readFile(file, 'utf8');
+            const buffer = vscode.workspace.textDocuments.find(doc => doc.fileName === file);
+            return buffer?.getText() ?? await readFile(file, 'utf8');
         } catch {
             return '';
         }
@@ -56,14 +57,18 @@ export function activatePreview(context: vscode.ExtensionContext, onPdf: vscode.
     let selected: Heading | undefined;
     let displayed: Artifact | undefined;
     let generation = 0;
+    let outlineTimer: ReturnType<typeof setTimeout> | undefined;
     let timer: ReturnType<typeof setTimeout> | undefined;
     function previewTab(id: string, closed?: () => void) {
         let panel: vscode.WebviewPanel | undefined;
         let ready = false;
         let message: PreviewMessage | undefined;
 
+        let queued = false;
         function flush() {
-            if (ready && panel?.visible && message) void panel.webview.postMessage(message);
+            if (!queued || !ready || !panel?.visible || !message) return;
+            queued = false;
+            void panel.webview.postMessage(message);
         }
 
         function open(column?: vscode.ViewColumn) {
@@ -100,12 +105,14 @@ export function activatePreview(context: vscode.ExtensionContext, onPdf: vscode.
             get message() { return message; },
             send(data: PreviewMessage) {
                 message = data;
+                queued = true;
                 flush();
             },
             jump(index: number) {
                 if (message?.kind !== 'pdf') return;
                 message.heading = index;
                 if (ready && panel?.visible) void panel.webview.postMessage({ kind: 'jump', heading: index });
+                else queued = true;
             },
             dispose() { panel?.dispose(); }
         };
@@ -117,12 +124,18 @@ export function activatePreview(context: vscode.ExtensionContext, onPdf: vscode.
 
     function jump(heading: Heading) {
         if (!model) return;
-        const index = model.ordered.indexOf(heading);
+        if (pdf.message?.kind !== 'pdf') return;
+        const titles = pdf.message.titles;
+        let index = model.ordered.indexOf(heading);
+        if (titles[index] !== heading.title) {
+            index = titles.indexOf(heading.title);
+            if (index !== titles.lastIndexOf(heading.title)) return;
+        }
         if (index >= 0) pdf.jump(index);
     }
 
     function follow(editor: vscode.TextEditor) {
-        if (!model || current !== editor || editor.document.isDirty) return;
+        if (!model || current !== editor) return;
         const heading = model.current(editor.document.uri.fsPath, editor.selection.active.line);
         if (heading === selected) return;
         selected = heading;
@@ -134,6 +147,7 @@ export function activatePreview(context: vscode.ExtensionContext, onPdf: vscode.
         const doc = editor.document;
         if (!vscode.workspace.isTrusted || doc.uri.scheme !== 'file' ||
             !['typst', 'markdown'].includes(doc.languageId)) return;
+        clearTimeout(outlineTimer);
         const token = ++generation;
         const config = vscode.workspace.getConfiguration('typstWorkshop', doc.uri);
         const switched = editor !== current;
@@ -186,7 +200,7 @@ export function activatePreview(context: vscode.ExtensionContext, onPdf: vscode.
             return;
         }
         const target = config.get('followHeadings', true) && selected &&
-            (pdf.message?.kind !== 'pdf' || old?.id !== selected.id) ? selected : undefined;
+            (pdf.message?.kind !== 'pdf' || old?.file !== selected.file || old?.title !== selected.title) ? selected : undefined;
         if (displayed === artifact && pdf.message?.kind === 'pdf') {
             if (target) jump(target);
             return;
@@ -238,6 +252,10 @@ export function activatePreview(context: vscode.ExtensionContext, onPdf: vscode.
         vscode.window.onDidChangeActiveTextEditor(editor => refresh(editor)),
         vscode.workspace.onDidGrantWorkspaceTrust(() => refresh()),
         vscode.workspace.onDidChangeTextDocument(event => {
+            if (event.document.languageId === 'typst' && current?.document.languageId === 'typst') {
+                clearTimeout(outlineTimer);
+                outlineTimer = setTimeout(() => refresh(current), 200);
+            }
             if (event.document === current?.document && event.document.languageId === 'markdown' && markdown.panel) {
                 clearTimeout(timer);
                 timer = setTimeout(() => refresh(current), 120);
@@ -250,6 +268,7 @@ export function activatePreview(context: vscode.ExtensionContext, onPdf: vscode.
         }),
         { dispose() {
             generation++;
+            clearTimeout(outlineTimer);
             clearTimeout(timer);
         } }
     );

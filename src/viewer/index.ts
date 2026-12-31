@@ -164,13 +164,23 @@ async function receive(message: PreviewMessage) {
         }
     }
     flatten(bookmarks ?? []);
-    const normalize = (title: string) => title.replace(/^([0-9.]+\s+)|\s+/g, '').trim();
+    // PDF bookmarks contain rendered text, while the source can still
+    // contain emphasis, code delimiters and function wrappers.
+    function normalize(title: string) {
+        return title.normalize('NFKC')
+            .replace(/#[\w.-]+(?:\([^)]*\))?\[/g, '[')
+            .replace(/[*_`[\]]/g, '')
+            .replace(/\s+/g, ' ').trim();
+    }
     const titles = entries.map(item => normalize(item.title));
+    const unnumbered = titles.map(title => title.replace(/^\d+(?:\.\d+)*[.)]?\s+/, ''));
     destinations = message.titles.map((title, index) => {
         const name = normalize(title);
-        if (titles.length === message.titles.length && titles[index] === name) return entries[index].dest;
-        const match = titles.indexOf(name);
-        if (match >= 0 && titles.lastIndexOf(name) === match) return entries[match].dest;
+        if (!name) return undefined;
+        const matches = (value: string, i: number) => value === name || unnumbered[i] === name;
+        if (entries.length === message.titles.length && matches(titles[index], index)) return entries[index].dest;
+        const match = titles.findIndex(matches);
+        if (match >= 0 && !titles.some((value, i) => i !== match && matches(value, i))) return entries[match].dest;
         return undefined;
     });
     active = pdf;
