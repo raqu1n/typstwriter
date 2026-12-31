@@ -22,7 +22,7 @@ section { margin:0 auto 12px; background:white }
 canvas { display:block; width:100% }
 </style></head>
 <body><header hidden><button value="-0.2" aria-label="Zoom out">−</button>
-<output></output> <button value="0.2" aria-label="Zoom in">+</button></header>
+<output></output> <button value="0.2" aria-label="Zoom in">+</button> <select aria-label="Zoom mode"><option value="manual">Custom</option><option value="width">Fit Width</option><option value="page">Fit Page</option><option value="actual">Actual Size</option></select></header>
 <main></main><script type="module" src="${assets}/viewer.js"></script></body></html>`;
 }
 
