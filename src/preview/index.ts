@@ -18,7 +18,7 @@ body { padding:0; overflow-anchor:none }
 header { position:sticky; top:0; padding:6px; background:var(--vscode-editor-background); z-index:1 }
 button { color:var(--vscode-button-foreground); background:var(--vscode-button-background); border:0; padding:4px 12px }
 main { padding:12px; overflow-wrap:anywhere }
-section { margin:0 auto 12px; background:white }
+section { position:relative; margin:0 auto 12px; background:white }
 canvas { display:block; width:100% }
 </style></head>
 <body><header hidden><button value="-0.2" aria-label="Zoom out">−</button>

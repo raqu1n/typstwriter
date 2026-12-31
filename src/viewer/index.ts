@@ -1,5 +1,5 @@
 import * as pdfLibrary from 'pdfjs-dist';
-import type { PDFDocumentProxy } from 'pdfjs-dist';
+import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist';
 import type { PreviewMessage } from './messages';
 
 declare function acquireVsCodeApi(): { postMessage(message: string): void };
@@ -99,6 +99,7 @@ async function render(pdf: PDFDocumentProxy, scroll: number) {
             transform: [ratio, 0, 0, ratio, 0, 0] });
         try {
             await task.promise;
+            await highlightPage(page, element, viewport);
         } finally {
             page.cleanup();
         }
@@ -207,34 +208,80 @@ const searchCount = toolbar.querySelector<HTMLElement>('#matches')!;
 const previous = toolbar.querySelector<HTMLButtonElement>('#previous')!;
 const next = toolbar.querySelector<HTMLButtonElement>('#next')!;
 let searchRevision = 0;
-let matches: number[] = [];
+interface SearchMatch {
+    page: number;
+    item: { str: string; transform: number[]; width: number; height: number };
+    start: number;
+    length: number;
+}
+let matches: SearchMatch[] = [];
 let selectedMatch = 0;
+
+async function highlightPage(page: PDFPageProxy, element: HTMLElement, viewport: ReturnType<PDFPageProxy['getViewport']>) {
+    element.querySelectorAll('.search-highlight').forEach(node => node.remove());
+    const pageMatches = matches.map((match, index) => ({ match, index })).filter(entry => entry.match.page === page.pageNumber - 1);
+    for (const { match, index } of pageMatches) {
+        const transform = pdfLibrary.Util.transform(viewport.transform, match.item.transform);
+        const height = Math.hypot(transform[2], transform[3]);
+        const width = match.item.width * viewport.scale;
+        const span = document.createElement('span');
+        span.className = 'search-highlight';
+        Object.assign(span.style, {
+            position: 'absolute', pointerEvents: 'none',
+            left: (transform[4] + width * match.start / match.item.str.length) + 'px',
+            top: (transform[5] - height) + 'px',
+            width: (width * match.length / match.item.str.length) + 'px',
+            height: height + 'px',
+            background: index === selectedMatch ? 'rgba(255, 120, 0, .6)' : 'rgba(255, 225, 0, .45)'
+        });
+        element.append(span);
+    }
+}
+async function refreshHighlights() {
+    const pdf = active;
+    if (!pdf) return;
+    await Promise.all(pages.map(async (element, index) => {
+        if (!element.querySelector('canvas')) return;
+        const page = await pdf.getPage(index + 1);
+        if (pdf === active && element.isConnected) await highlightPage(page, element, page.getViewport({ scale: zoom }));
+    }));
+}
 async function search() {
     const version = ++searchRevision;
     const pdf = active;
     const query = searchInput.value.trim().toLocaleLowerCase();
-    matches = [];
+    const found: SearchMatch[] = [];
     selectedMatch = 0;
     if (pdf && query) {
-        for (let page = 1; page <= pdf.numPages; page++) {
-            const content = await (await pdf.getPage(page)).getTextContent();
+        for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
+            const page = await pdf.getPage(pageNumber);
+            const content = await page.getTextContent();
             if (version !== searchRevision || pdf !== active) return;
-            const text = content.items.map(item => 'str' in item ? item.str : '').join(' ').toLocaleLowerCase();
-            let index = 0;
-            while ((index = text.indexOf(query, index)) >= 0) {
-                matches.push(page - 1);
-                index += query.length;
+            const viewport = page.getViewport({ scale: 1 });
+            for (const item of content.items) {
+                if (!('str' in item) || !item.str.trim() || item.width <= 0 || item.height <= 0) continue;
+                const point = viewport.convertToViewportPoint(item.transform[4], item.transform[5]);
+                if (point[0] + item.width < 0 || point[0] > viewport.width || point[1] < 0 || point[1] - item.height > viewport.height) continue;
+                const text = item.str.toLocaleLowerCase();
+                let index = 0;
+                while ((index = text.indexOf(query, index)) >= 0) {
+                    found.push({ page: pageNumber - 1, item, start: index, length: query.length });
+                    index += query.length;
+                }
             }
         }
     }
+    matches = found;
     searchCount.textContent = matches.length ? '1 / ' + matches.length : '0 matches';
-    if (matches.length) pages[matches[0]]?.scrollIntoView();
+    await refreshHighlights();
+    if (matches.length) pages[matches[0].page]?.scrollIntoView();
 }
 function navigate(direction: number) {
     if (!matches.length) return;
     selectedMatch = (selectedMatch + direction + matches.length) % matches.length;
     searchCount.textContent = (selectedMatch + 1) + ' / ' + matches.length;
-    pages[matches[selectedMatch]]?.scrollIntoView();
+    pages[matches[selectedMatch].page]?.scrollIntoView();
+    void refreshHighlights();
 }
 searchInput.oninput = () => { void search(); };
 previous.onclick = () => navigate(-1);
@@ -248,6 +295,8 @@ window.addEventListener('keydown', event => {
         searchInput.hidden = previous.hidden = next.hidden = true;
         searchCount.textContent = '';
         searchRevision++;
+        matches = [];
+        void refreshHighlights();
     } else if (event.key === 'Enter' && document.activeElement === searchInput) {
         event.preventDefault();
         navigate(event.shiftKey ? -1 : 1);
