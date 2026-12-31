@@ -12,7 +12,7 @@ const positions = new Map<string, { scroll: number; zoom: number }>();
 let key = '';
 let zoom = 1;
 let revision = 0;
-// A status or Markdown message can arrive between two builds. Keep the
+// A status message can arrive between two builds. Keep the
 // teardown barrier until PDF.js releases the shared worker port.
 let released = Promise.resolve();
 let loading: ReturnType<typeof loadPdf> | undefined;
@@ -133,11 +133,6 @@ async function receive(message: PreviewMessage) {
     }
     clear();
     const version = revision;
-    if (message.kind === 'markdown') {
-        // Only the extension's HTML-disabled Markdown renderer supplies this markup.
-        main.innerHTML = message.html;
-        return;
-    }
     if (message.kind === 'status') {
         main.textContent = message.text;
         return;

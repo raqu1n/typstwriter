@@ -1,6 +1,4 @@
-import { renderMarkdown } from './markdown';
 import * as vscode from 'vscode';
-import MarkdownIt from 'markdown-it';
 import * as path from 'node:path';
 import { readFile } from 'node:fs/promises';
 import { Heading, outline } from '../navigation/outline';
@@ -22,8 +20,6 @@ button { color:var(--vscode-button-foreground); background:var(--vscode-button-b
 main { padding:12px; overflow-wrap:anywhere }
 section { margin:0 auto 12px; background:white }
 canvas { display:block; width:100% }
-img { max-width:100% }
-pre { overflow:auto; background:var(--vscode-textCodeBlock-background); padding:10px }
 </style></head>
 <body><header hidden><button value="-0.2" aria-label="Zoom out">−</button>
 <output></output> <button value="0.2" aria-label="Zoom in">+</button></header>
@@ -50,7 +46,6 @@ async function headings(root: vscode.Uri) {
 
 export function activatePreview(context: vscode.ExtensionContext, onPdf: vscode.Event<Artifact>) {
     const dist = vscode.Uri.joinPath(context.extensionUri, 'dist');
-    const renderer = new MarkdownIt({ html: false });
     const updated = new vscode.EventEmitter<void>();
     let model: Awaited<ReturnType<typeof headings>> | undefined;
     const artifacts = new Map<string, Artifact>();
@@ -127,8 +122,7 @@ export function activatePreview(context: vscode.ExtensionContext, onPdf: vscode.
     }
 
     const pdf = previewTab('typstWorkshop.preview', () => { displayed = undefined; });
-    const markdown = previewTab('typstWorkshop.markdown');
-    context.subscriptions.push(pdf, markdown);
+    context.subscriptions.push(pdf);
 
     function sourceColumn(file: vscode.Uri) {
         const groups = vscode.window.tabGroups.all;
@@ -136,8 +130,7 @@ export function activatePreview(context: vscode.ExtensionContext, onPdf: vscode.
         const existing = groups.find(group => group.tabs.some(tab =>
             tab.input instanceof vscode.TabInputText && tab.input.uri.toString() === file.toString()));
         if (existing) return existing.viewColumn;
-        const sources = groups.filter(group => group.viewColumn !== pdf.panel?.viewColumn &&
-            group.viewColumn !== markdown.panel?.viewColumn);
+        const sources = groups.filter(group => group.viewColumn !== pdf.panel?.viewColumn);
         return sources.find(group => group.viewColumn === current?.viewColumn)?.viewColumn
             ?? sources[0]?.viewColumn ?? vscode.ViewColumn.Beside;
     }
@@ -166,27 +159,14 @@ export function activatePreview(context: vscode.ExtensionContext, onPdf: vscode.
     async function show(editor: vscode.TextEditor, manual = false) {
         const doc = editor.document;
         if (!vscode.workspace.isTrusted || doc.uri.scheme !== 'file' ||
-            !['typst', 'markdown'].includes(doc.languageId)) return;
+            doc.languageId !== 'typst') return;
         clearTimeout(outlineTimer);
         const token = ++generation;
         const config = vscode.workspace.getConfiguration('typstWorkshop', doc.uri);
         const switched = editor !== current;
         current = editor;
-        const isMarkdown = doc.languageId === 'markdown';
-        const tab = isMarkdown ? markdown : pdf;
-        const companion = isMarkdown ? pdf : markdown;
-        if (manual || (switched && config.get('autoPreview', true))) tab.open(companion.panel?.viewColumn);
-        const panel = tab.panel;
-        if (isMarkdown) {
-            if (!panel) return;
-            panel.title = path.basename(doc.fileName) + ' — Preview';
-            const folder = vscode.Uri.file(path.dirname(doc.fileName));
-            panel.webview.options = { enableScripts: true, localResourceRoots: [dist, folder] };
-            const html = renderMarkdown(renderer, doc.getText(), image =>
-                panel.webview.asWebviewUri(vscode.Uri.joinPath(folder, image)).toString());
-            markdown.send({ kind: 'markdown', html });
-            return;
-        }
+        if (manual || (switched && config.get('autoPreview', true))) pdf.open();
+        const panel = pdf.panel;
         if (switched && panel && !displayed) {
             pdf.send({ kind: 'status', text: 'Resolving Typst document…' });
         }
@@ -227,9 +207,13 @@ export function activatePreview(context: vscode.ExtensionContext, onPdf: vscode.
     }
 
     function refresh(editor = vscode.window.activeTextEditor, manual = false) {
-        if (!editor) return;
+        if (!editor || editor.document.languageId !== 'typst') {
+            generation++;
+            current = undefined;
+            return;
+        }
         void show(editor, manual).catch(error => {
-            if (current === editor) (editor.document.languageId === 'markdown' ? markdown : pdf).send({ kind: 'status', text: String(error) });
+            if (current === editor) pdf.send({ kind: 'status', text: String(error) });
         });
     }
 
@@ -275,10 +259,7 @@ export function activatePreview(context: vscode.ExtensionContext, onPdf: vscode.
                 clearTimeout(outlineTimer);
                 outlineTimer = setTimeout(() => refresh(current), 200);
             }
-            if (event.document === current?.document && event.document.languageId === 'markdown' && markdown.panel) {
-                clearTimeout(timer);
-                timer = setTimeout(() => refresh(current), 120);
-            }
+
         }),
         vscode.window.onDidChangeTextEditorSelection(event => {
             if (event.textEditor !== current || current.document.languageId !== 'typst') return;

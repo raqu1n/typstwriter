@@ -3,12 +3,12 @@
   "displayName": "Typst Workshop",
   "description": "Build and navigate multi-file Typst documents with a companion preview.",
   "publisher": "raqu1n",
-  "version": "0.1.13",
+  "version": "0.1.14",
   "private": true,
   "engines": { "vscode": "^1.100.0" },
   "categories": ["Programming Languages", "Other"],
   "main": "./dist/extension.js",
-  "activationEvents": ["onLanguage:typst", "onLanguage:markdown"],
+  "activationEvents": ["onLanguage:typst"],
   "capabilities": {
     "untrustedWorkspaces": { "supported": false },
     "virtualWorkspaces": { "supported": false }
@@ -52,7 +52,7 @@
         "typstWorkshop.extraArgs": { "type": "array", "items": { "type": "string" }, "default": [], "description": "Additional compiler arguments, one token per item." },
         "typstWorkshop.outputDirectory": { "type": "string", "default": "", "description": "Destination directory for generated PDFs." },
         "typstWorkshop.autoCompile": { "type": "boolean", "default": true, "description": "Recompile the root when project files change." },
-        "typstWorkshop.autoPreview": { "type": "boolean", "default": true, "description": "Open a companion preview for Typst and Markdown." },
+        "typstWorkshop.autoPreview": { "type": "boolean", "default": true, "description": "Open the PDF preview automatically for Typst files." },
         "typstWorkshop.followHeadings": { "type": "boolean", "default": true, "description": "Reveal the heading when entering a different section." }
       }
     }
@@ -65,12 +65,10 @@
     "test": "node --test test/unit/*.test.mjs test/integration/*.test.mjs"
   },
   "devDependencies": {
-    "@types/markdown-it": "^14.1.2",
     "@types/node": "^22.0.0",
     "@types/vscode": "1.100.0",
     "@vscode/vsce": "^3.6.0",
     "esbuild": "^0.25.0",
-    "markdown-it": "^14.1.0",
     "pdfjs-dist": "4.10.38",
     "vscode-oniguruma": "^2.0.1",
     "vscode-textmate": "^9.4.1",
