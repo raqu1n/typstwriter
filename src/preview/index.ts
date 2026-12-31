@@ -84,6 +84,13 @@ export function activatePreview(context: vscode.ExtensionContext, onPdf: vscode.
                 const restored = !visible && event.webviewPanel.visible;
                 visible = event.webviewPanel.visible;
                 if (restored) flush();
+                // Lock the focused group without moving focus or changing user settings.
+                const active = vscode.window.tabGroups.activeTabGroup;
+                if (event.webviewPanel.active && active.viewColumn === event.webviewPanel.viewColumn &&
+                    active.activeTab?.input instanceof vscode.TabInputWebview &&
+                    [id, "mainThreadWebview-" + id].includes(active.activeTab.input.viewType)) {
+                    void vscode.commands.executeCommand('workbench.action.lockEditorGroup');
+                }
             });
             panel.onDidDispose(() => {
                 panel = undefined;
@@ -121,6 +128,18 @@ export function activatePreview(context: vscode.ExtensionContext, onPdf: vscode.
     const pdf = previewTab('typstWorkshop.preview', () => { displayed = undefined; });
     const markdown = previewTab('typstWorkshop.markdown');
     context.subscriptions.push(pdf, markdown);
+
+    function sourceColumn(file: vscode.Uri) {
+        const groups = vscode.window.tabGroups.all;
+        // Respect files deliberately placed beside the preview.
+        const existing = groups.find(group => group.tabs.some(tab =>
+            tab.input instanceof vscode.TabInputText && tab.input.uri.toString() === file.toString()));
+        if (existing) return existing.viewColumn;
+        const sources = groups.filter(group => group.viewColumn !== pdf.panel?.viewColumn &&
+            group.viewColumn !== markdown.panel?.viewColumn);
+        return sources.find(group => group.viewColumn === current?.viewColumn)?.viewColumn
+            ?? sources[0]?.viewColumn ?? vscode.ViewColumn.Beside;
+    }
 
     function jump(heading: Heading) {
         if (!model) return;
@@ -245,7 +264,7 @@ export function activatePreview(context: vscode.ExtensionContext, onPdf: vscode.
             const source = await vscode.workspace.openTextDocument(vscode.Uri.file(heading.file));
             const position = new vscode.Position(heading.line, 0);
             const editor = await vscode.window.showTextDocument(source, {
-                viewColumn: current?.viewColumn, selection: new vscode.Range(position, position)
+                viewColumn: sourceColumn(source.uri), selection: new vscode.Range(position, position)
             });
             await show(editor, true);
             const target = model?.ordered.find(item => item.id === heading.id);

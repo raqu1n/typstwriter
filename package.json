@@ -3,7 +3,7 @@
   "displayName": "Typst Workshop",
   "description": "Build and navigate multi-file Typst documents with a companion preview.",
   "publisher": "raqu1n",
-  "version": "0.1.9",
+  "version": "0.1.10",
   "private": true,
   "engines": { "vscode": "^1.100.0" },
   "categories": ["Programming Languages", "Other"],
