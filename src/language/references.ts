@@ -1,3 +1,4 @@
+import { skipComment } from '../core/comments';
 export interface Reference {
     key: string;
     kind: 'heading' | 'label' | 'citation';
@@ -6,8 +7,15 @@ export interface Reference {
 
 export function visibleMarkup(text: string): string {
     // Keep offsets and line breaks intact so ranges apply to the original buffer.
-    return text.replace(/\\[^\n]|(?<!:)\/\/[^\n]*|\/\*[\s\S]*?(?:\*\/|$)|(`+)[\s\S]*?(?:\1|$)|"(?:\\.|[^"\\])*(?:"|$)/g,
-        token => token.replace(/[^\n]/g, ' '));
+    const tokens = /\\[^\n]|(?<!:)\/\/[^\n]*|\/\*|(`+)[\s\S]*?(?:\1|$)|"(?:\\.|[^"\\])*(?:"|$)/g;
+    const parts: string[] = [];
+    let offset = 0;
+    for (let match; (match = tokens.exec(text));) {
+        if (match[0] === '/*') tokens.lastIndex = skipComment(text, match.index);
+        parts.push(text.slice(offset, match.index), text.slice(match.index, tokens.lastIndex).replace(/[^\n]/g, ' '));
+        offset = tokens.lastIndex;
+    }
+    return parts.join('') + text.slice(offset);
 }
 
 export function labels(text: string): Reference[] {
