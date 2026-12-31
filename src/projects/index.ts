@@ -1,0 +1,114 @@
+import * as vscode from 'vscode';
+import * as path from 'node:path';
+import { readFile } from 'node:fs/promises';
+import { dependencies, entries, filesForRoot, Graph } from './graph';
+
+const graphs = new Map<string, Promise<Graph>>();
+const pins = new Map<string, vscode.Uri>();
+const selections = new Map<string, Promise<vscode.Uri | undefined>>();
+const reads = new Map<string, Set<string>>();
+
+export function sandboxFor(source: vscode.Uri): string {
+    return vscode.workspace.getWorkspaceFolder(source)?.uri.fsPath ?? path.dirname(source.fsPath);
+}
+
+async function scan(folder: vscode.Uri): Promise<Graph> {
+    const files = await vscode.workspace.findFiles(
+        new vscode.RelativePattern(folder, '**/*.typ'),
+        '**/{node_modules,.git,dist,out,target,build}/**', 2001
+    );
+    if (files.length > 2000) throw new Error('Set typstWorkshop.rootFile for projects over 2000 Typst files.');
+    const graph: Graph = new Map();
+    for (let i = 0; i < files.length; i += 16) {
+        await Promise.all(files.slice(i, i + 16).map(async file => {
+            if (vscode.workspace.getWorkspaceFolder(file)?.uri.toString() !== folder.toString()) return;
+            try {
+                const content = await readFile(file.fsPath, 'utf8');
+                graph.set(file.fsPath, dependencies(content, file.fsPath, folder.fsPath));
+            } catch {
+                // A rename during discovery can remove an input.
+            }
+        }));
+    }
+    return graph;
+}
+
+function graphFor(folder: vscode.Uri): Promise<Graph> {
+    const key = folder.toString();
+    let graph = graphs.get(key);
+    if (!graph) {
+        graph = scan(folder);
+        graphs.set(key, graph);
+    }
+    return graph;
+}
+
+export function invalidateProjects(): void {
+    graphs.clear();
+}
+
+export function recordInputs(root: vscode.Uri, inputs: Set<string>): void {
+    reads.set(root.fsPath, inputs);
+}
+
+function remember(source: vscode.Uri, root: vscode.Uri): void {
+    pins.set(sandboxFor(source), root);
+}
+
+export async function selectRoot(source: vscode.Uri): Promise<void> {
+    const selected = await vscode.window.showOpenDialog({
+        defaultUri: vscode.Uri.file(sandboxFor(source)), filters: { Typst: ['typ'] },
+        canSelectMany: false, title: 'Select Typst root'
+    });
+    const root = selected?.[0];
+    if (!root) return;
+    if (sandboxFor(root) !== sandboxFor(source)) throw new Error('Choose a root in the same workspace folder.');
+    remember(source, root);
+}
+
+export function clearRoot(source: vscode.Uri): void {
+    pins.delete(sandboxFor(source));
+    selections.clear();
+}
+
+export async function resolveRoot(source: vscode.Uri): Promise<vscode.Uri | undefined> {
+    const folder = vscode.workspace.getWorkspaceFolder(source)?.uri;
+    if (!folder || source.scheme !== 'file') return source;
+    const configured = vscode.workspace.getConfiguration('typstWorkshop', source).get<string>('rootFile');
+    if (configured) {
+        const root = vscode.Uri.file(path.resolve(folder.fsPath, configured));
+        if (sandboxFor(root) !== folder.fsPath) throw new Error('Root file must be inside the workspace folder.');
+        return root;
+    }
+    const pin = pins.get(folder.fsPath);
+    if (pin) return pin;
+    const graph = await graphFor(folder);
+    const roots = new Set(entries(graph, source.fsPath));
+    for (const [file, inputs] of reads) {
+        if (inputs.has(source.fsPath) && graph.has(file)) roots.add(file);
+    }
+    if (!roots.size) throw new Error('Cyclic includes. Select a Typst root to continue.');
+    if (roots.size > 1) roots.delete(source.fsPath);
+    if (roots.size === 1) return vscode.Uri.file([...roots][0]!);
+
+    const key = source.toString();
+    let selection = selections.get(key);
+    if (!selection) {
+        const candidates = [...roots].map(file => path.relative(folder.fsPath, file));
+        selection = Promise.resolve(vscode.window.showQuickPick(candidates, {
+            title: 'Choose a root for ' + path.basename(source.fsPath)
+        })).then(choice => choice ? vscode.Uri.joinPath(folder, choice) : undefined);
+        selections.set(key, selection);
+    }
+    return selection;
+}
+
+export async function projectFiles(source: vscode.Uri): Promise<vscode.Uri[]> {
+    const root = await resolveRoot(source);
+    if (!root) return [];
+    const folder = vscode.workspace.getWorkspaceFolder(source)?.uri;
+    const graph = folder ? await graphFor(folder) : new Map();
+    const files = filesForRoot(graph, root.fsPath);
+    for (const input of reads.get(root.fsPath) ?? []) files.add(input);
+    return [...files].filter(file => /\.(typ|bib)$/i.test(file)).map(file => vscode.Uri.file(file));
+}
