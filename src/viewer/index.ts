@@ -44,7 +44,7 @@ function loadPdf(bytes: Uint8Array) {
 }
 
 function clear() {
-    if (key) positions.set(key, { scroll: window.scrollY, zoom });
+    if (key && pages.length) positions.set(key, { scroll: window.scrollY, zoom });
     revision++;
     observer?.disconnect();
     if (loading) released = loading.destroy();

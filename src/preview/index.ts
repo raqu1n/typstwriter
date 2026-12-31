@@ -74,6 +74,12 @@ export function activatePreview(context: vscode.ExtensionContext, onPdf: vscode.
         panel = vscode.window.createWebviewPanel('typstWorkshop.preview', 'Preview',
             { viewColumn: vscode.ViewColumn.Beside, preserveFocus: true },
             { enableScripts: true, retainContextWhenHidden: true, localResourceRoots: [dist] });
+        let visible = panel.visible;
+        panel.onDidChangeViewState(event => {
+            const restored = !visible && event.webviewPanel.visible;
+            visible = event.webviewPanel.visible;
+            if (restored && ready && message) void event.webviewPanel.webview.postMessage(message);
+        });
         panel.onDidDispose(() => {
             panel = undefined;
             ready = false;
@@ -132,7 +138,7 @@ export function activatePreview(context: vscode.ExtensionContext, onPdf: vscode.
             send({ kind: 'markdown', html: renderer.render(doc.getText()) });
             return;
         }
-        if (switched && panel && displayed?.source.fsPath !== doc.fileName) {
+        if (switched && panel && !displayed) {
             send({ kind: 'status', text: 'Resolving Typst document…' });
         }
         const root = await resolveRoot(doc.uri);
