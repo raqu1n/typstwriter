@@ -1,0 +1,181 @@
+import type { PDFDocumentProxy } from 'pdfjs-dist';
+import type { PreviewMessage } from './messages';
+
+declare function acquireVsCodeApi(): { postMessage(message: string): void };
+
+const bridge = acquireVsCodeApi();
+const base = document.querySelector('meta[name=assets]')!.getAttribute('content')!;
+const main = document.querySelector('main')!;
+const toolbar = document.querySelector('header')!;
+const positions = new Map<string, { scroll: number; zoom: number }>();
+let key = '';
+let zoom = 1;
+let revision = 0;
+let loading: ReturnType<typeof loadPdf> | undefined;
+let pages: HTMLElement[] = [];
+let observer: IntersectionObserver | undefined;
+let active: PDFDocumentProxy | undefined;
+let pending: number | undefined;
+let destinations: unknown[] = [];
+
+async function library() {
+    const pdf: typeof import('pdfjs-dist') = await import(base + '/build/pdf.mjs');
+    pdf.GlobalWorkerOptions.workerSrc = base + '/build/pdf.worker.mjs';
+    return pdf;
+}
+
+function loadPdf(pdf: typeof import('pdfjs-dist'), bytes: Uint8Array) {
+    return pdf.getDocument({
+        data: bytes, isEvalSupported: false,
+        standardFontDataUrl: base + '/standard_fonts/',
+        cMapUrl: base + '/cmaps/', cMapPacked: true
+    });
+}
+
+function clear() {
+    if (key) positions.set(key, { scroll: window.scrollY, zoom });
+    revision++;
+    observer?.disconnect();
+    void loading?.destroy();
+    loading = undefined;
+    active = undefined;
+    pages = [];
+    destinations = [];
+    key = '';
+    toolbar.hidden = true;
+    main.replaceChildren();
+}
+
+async function reveal(pdf: PDFDocumentProxy, index: number) {
+    const dest = destinations[index];
+    const target = typeof dest === 'string' ? await pdf.getDestination(dest) : dest;
+    if (!Array.isArray(target) || !target[0] && target[0] !== 0) return;
+    const number = typeof target[0] === 'number' ? target[0] : await pdf.getPageIndex(target[0]);
+    const page = await pdf.getPage(number + 1);
+    if (pdf !== active || pending !== index || !pages[number]) return;
+    const viewport = page.getViewport({ scale: zoom });
+    const offset = target[1]?.name === 'XYZ' && typeof target[3] === 'number'
+        ? viewport.convertToViewportPoint(target[2] ?? 0, target[3])[1] : 0;
+    window.scrollTo(0, pages[number].offsetTop + offset - toolbar.offsetHeight - 8);
+    pending = undefined;
+}
+
+async function render(pdf: PDFDocumentProxy, scroll: number) {
+    const version = ++revision;
+    observer?.disconnect();
+    const first = await pdf.getPage(1);
+    if (version !== revision) return;
+    const size = first.getViewport({ scale: zoom });
+    const visible = new Set<Element>();
+    async function paint(element: HTMLElement) {
+        const page = await pdf.getPage(Number(element.dataset.page));
+        if (version !== revision || !visible.has(element) || element.childElementCount) return;
+        const viewport = page.getViewport({ scale: zoom });
+        const canvas = document.createElement('canvas');
+        const ratio = Math.min(devicePixelRatio, 2);
+        canvas.width = viewport.width * ratio;
+        canvas.height = viewport.height * ratio;
+        element.style.width = viewport.width + 'px';
+        element.style.height = viewport.height + 'px';
+        element.append(canvas);
+        const task = page.render({ canvasContext: canvas.getContext('2d')!, viewport,
+            transform: [ratio, 0, 0, ratio, 0, 0] });
+        try {
+            await task.promise;
+        } finally {
+            page.cleanup();
+        }
+    }
+    observer = new IntersectionObserver(entries => {
+        if (version !== revision) return;
+        for (const entry of entries) {
+            const element = entry.target as HTMLElement;
+            if (entry.isIntersecting) {
+                visible.add(element);
+                void paint(element).catch(() => { element.textContent = 'Page unavailable'; });
+            } else {
+                visible.delete(element);
+                element.replaceChildren();
+            }
+        }
+    }, { rootMargin: '600px' });
+    pages = Array.from({ length: pdf.numPages }, (_, index) => {
+        const element = document.createElement('section');
+        element.dataset.page = String(index + 1);
+        element.style.width = size.width + 'px';
+        element.style.height = size.height + 'px';
+        observer!.observe(element);
+        return element;
+    });
+    main.replaceChildren(...pages);
+    toolbar.hidden = false;
+    toolbar.querySelector('output')!.textContent = Math.round(zoom * 100) + '%';
+    window.scrollTo(0, scroll);
+    if (pending !== undefined) await reveal(pdf, pending);
+}
+
+async function receive(message: PreviewMessage) {
+    if (message.kind === 'jump') {
+        pending = message.heading;
+        if (active && pages.length) await reveal(active, pending);
+        return;
+    }
+    clear();
+    const version = revision;
+    if (message.kind === 'markdown') {
+        // Only the extension's HTML-disabled Markdown renderer supplies this markup.
+        main.innerHTML = message.html;
+        return;
+    }
+    if (message.kind === 'status') {
+        main.textContent = message.text;
+        return;
+    }
+    key = message.key;
+    pending = message.heading;
+    const state = positions.get(key);
+    zoom = state?.zoom ?? 1;
+    main.textContent = 'Loading PDF…';
+    const pdfjs = await library();
+    if (revision !== version) return;
+    loading = loadPdf(pdfjs, message.bytes);
+    const pdf = await loading.promise;
+    const bookmarks = await pdf.getOutline();
+    if (revision !== version) return;
+    type Bookmark = NonNullable<typeof bookmarks>[number];
+    const entries: Bookmark[] = [];
+    function flatten(items: Bookmark[]) {
+        for (const item of items) {
+            entries.push(item);
+            flatten(item.items);
+        }
+    }
+    flatten(bookmarks ?? []);
+    const normalize = (title: string) => title.replace(/^([0-9.]+\s+)|\s+/g, '').trim();
+    const titles = entries.map(item => normalize(item.title));
+    destinations = message.titles.map((title, index) => {
+        const name = normalize(title);
+        if (titles.length === message.titles.length && titles[index] === name) return entries[index].dest;
+        const match = titles.indexOf(name);
+        if (match >= 0 && titles.lastIndexOf(name) === match) return entries[match].dest;
+        return undefined;
+    });
+    active = pdf;
+    await render(pdf, state?.scroll ?? 0);
+}
+
+toolbar.querySelectorAll('button').forEach(button => {
+    button.onclick = () => {
+        if (!active) return;
+        const old = zoom;
+        zoom = Math.max(0.4, Math.min(3, zoom + Number(button.value)));
+        void render(active, window.scrollY * zoom / old);
+    };
+});
+window.addEventListener('message', event => {
+    const expected = revision + (event.data.kind === 'jump' ? 0 : 1);
+    void receive(event.data).catch(() => {
+        if (expected === revision) main.textContent = 'Unable to display this PDF.';
+    });
+});
+bridge.postMessage('ready');

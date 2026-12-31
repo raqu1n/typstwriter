@@ -1,0 +1,229 @@
+import * as vscode from 'vscode';
+import MarkdownIt from 'markdown-it';
+import * as path from 'node:path';
+import { readFile } from 'node:fs/promises';
+import { Heading, outline } from '../navigation/outline';
+import { sandboxFor, resolveRoot } from '../projects';
+import type { PreviewMessage } from '../viewer/messages';
+
+type Artifact = { source: vscode.Uri; root: vscode.Uri; pdf: vscode.Uri };
+
+function shell(view: vscode.Webview, dist: vscode.Uri) {
+    const assets = view.asWebviewUri(dist);
+    return `<!doctype html>
+<html><head>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src ${view.cspSource}; worker-src blob: ${view.cspSource}; connect-src ${view.cspSource}; img-src ${view.cspSource} data:; style-src 'unsafe-inline'; font-src blob: data:">
+<meta name="assets" content="${assets}/pdfjs">
+<style>
+body { padding:0; overflow-anchor:none }
+header { position:sticky; top:0; padding:6px; background:var(--vscode-editor-background); z-index:1 }
+button { color:var(--vscode-button-foreground); background:var(--vscode-button-background); border:0; padding:4px 12px }
+main { padding:12px; overflow-wrap:anywhere }
+section { margin:0 auto 12px; background:white }
+canvas { display:block; width:100% }
+img { max-width:100% }
+pre { overflow:auto; background:var(--vscode-textCodeBlock-background); padding:10px }
+</style></head>
+<body><header hidden><button value="-0.2" aria-label="Zoom out">−</button>
+<output></output> <button value="0.2" aria-label="Zoom in">+</button></header>
+<main></main><script type="module" src="${assets}/viewer.js"></script></body></html>`;
+}
+
+async function headings(root: vscode.Uri) {
+    const sandbox = sandboxFor(root);
+    return outline(root.fsPath, async file => {
+        try {
+            return await readFile(file, 'utf8');
+        } catch {
+            return '';
+        }
+    }, (file, include) => {
+        const child = include.startsWith('/') ? path.resolve(sandbox, '.' + include)
+            : path.resolve(path.dirname(file), include);
+        const relative = path.relative(sandbox, child);
+        if (!relative.startsWith('..') && !path.isAbsolute(relative) && child.endsWith('.typ')) return child;
+        return undefined;
+    });
+}
+
+export function activatePreview(context: vscode.ExtensionContext, onPdf: vscode.Event<Artifact>) {
+    const dist = vscode.Uri.joinPath(context.extensionUri, 'dist');
+    const renderer = new MarkdownIt({ html: false });
+    const updated = new vscode.EventEmitter<void>();
+    let model: Awaited<ReturnType<typeof headings>> | undefined;
+    const artifacts = new Map<string, Artifact>();
+    let panel: vscode.WebviewPanel | undefined;
+    let ready = false;
+    let current: vscode.TextEditor | undefined;
+    let selected: Heading | undefined;
+    let displayed: Artifact | undefined;
+    let generation = 0;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let message: PreviewMessage | undefined;
+
+    function send(data: PreviewMessage) {
+        message = data;
+        if (ready) void panel?.webview.postMessage(data);
+    }
+
+    function open() {
+        if (panel) {
+            if (!panel.visible) panel.reveal(panel.viewColumn, true);
+            return;
+        }
+        panel = vscode.window.createWebviewPanel('typstWorkshop.preview', 'Preview',
+            { viewColumn: vscode.ViewColumn.Beside, preserveFocus: true },
+            { enableScripts: true, retainContextWhenHidden: true, localResourceRoots: [dist] });
+        panel.onDidDispose(() => {
+            panel = undefined;
+            ready = false;
+            displayed = undefined;
+            message = undefined;
+        });
+        panel.webview.onDidReceiveMessage(data => {
+            if (data !== 'ready' || ready) return;
+            ready = true;
+            if (message) void panel?.webview.postMessage(message);
+        });
+        panel.webview.html = shell(panel.webview, dist);
+    }
+
+    function jump(heading: Heading) {
+        if (message?.kind !== 'pdf' || !model) return;
+        const index = model.ordered.indexOf(heading);
+        if (index < 0) return;
+        message.heading = index;
+        if (ready) void panel?.webview.postMessage({ kind: 'jump', heading: index });
+    }
+
+    function follow(editor: vscode.TextEditor) {
+        if (!model || current !== editor || editor.document.isDirty) return;
+        const heading = model.current(editor.document.uri.fsPath, editor.selection.active.line);
+        if (heading === selected) return;
+        selected = heading;
+        if (heading && vscode.workspace.getConfiguration('typstWorkshop', editor.document.uri)
+            .get('followHeadings', true)) jump(heading);
+    }
+
+    async function show(editor: vscode.TextEditor, manual = false) {
+        const doc = editor.document;
+        if (!vscode.workspace.isTrusted || doc.uri.scheme !== 'file' ||
+            !['typst', 'markdown'].includes(doc.languageId)) return;
+        const token = ++generation;
+        const config = vscode.workspace.getConfiguration('typstWorkshop', doc.uri);
+        const switched = editor !== current;
+        current = editor;
+        if (manual || (switched && config.get('autoPreview', true))) open();
+        if (doc.languageId === 'markdown') {
+            if (!panel) return;
+            displayed = undefined;
+            panel.title = path.basename(doc.fileName) + ' — Preview';
+            const folder = vscode.Uri.file(path.dirname(doc.fileName));
+            panel.webview.options = { enableScripts: true, localResourceRoots: [dist, folder] };
+            renderer.renderer.rules.image = (tokens, idx, options, _env, self) => {
+                const token = tokens[idx];
+                const src = token.attrGet('src') ?? '';
+                if (!/^[\w+-]+:|^[/\\]/.test(src)) {
+                    const image = vscode.Uri.joinPath(folder, decodeURI(src));
+                    token.attrSet('src', panel!.webview.asWebviewUri(image).toString());
+                }
+                return self.renderToken(tokens, idx, options);
+            };
+            send({ kind: 'markdown', html: renderer.render(doc.getText()) });
+            return;
+        }
+        if (switched && panel && displayed?.source.fsPath !== doc.fileName) {
+            send({ kind: 'status', text: 'Resolving Typst document…' });
+        }
+        const root = await resolveRoot(doc.uri);
+        if (token !== generation) return;
+        if (!root) {
+            model = undefined;
+            updated.fire();
+            send({ kind: 'status', text: 'Select a Typst root to preview.' });
+            return;
+        }
+        const artifact = artifacts.get(root.fsPath);
+        const next = await headings(root);
+        if (token !== generation) return;
+        const old = selected;
+        model = next;
+        updated.fire();
+        selected = next.current(doc.fileName, editor.selection.active.line);
+        if (!panel) return;
+        panel.title = path.basename(root.fsPath) + ' — PDF';
+        if (!artifact) {
+            displayed = undefined;
+            send({ kind: 'status', text: 'Waiting for a successful Typst build.' });
+            return;
+        }
+        const target = config.get('followHeadings', true) && selected &&
+            (message?.kind !== 'pdf' || old?.id !== selected.id) ? selected : undefined;
+        if (displayed === artifact && message?.kind === 'pdf') {
+            if (target) jump(target);
+            return;
+        }
+        const bytes = await vscode.workspace.fs.readFile(artifact.pdf);
+        if (token !== generation || !panel) return;
+        displayed = artifact;
+        send({ kind: 'pdf', key: root.toString(), bytes, titles: next.ordered.map(item => item.title),
+            heading: target ? next.ordered.indexOf(target) : undefined });
+    }
+
+    function refresh(editor = vscode.window.activeTextEditor, manual = false) {
+        if (!editor) return;
+        void show(editor, manual).catch(error => {
+            if (current === editor) send({ kind: 'status', text: String(error) });
+        });
+    }
+
+    context.subscriptions.push(
+        updated,
+        vscode.window.registerTreeDataProvider<Heading>('typstWorkshop.outline', {
+            onDidChangeTreeData: updated.event,
+            getChildren: item => item ? item.children : model?.tree ?? [],
+            getTreeItem(item) {
+                const node = new vscode.TreeItem(item.title, item.children.length
+                    ? vscode.TreeItemCollapsibleState.Expanded : vscode.TreeItemCollapsibleState.None);
+                node.id = item.id;
+                node.command = { command: 'typstWorkshop.openHeading', title: 'Open heading', arguments: [item] };
+                return node;
+            }
+        }),
+        vscode.commands.registerCommand('typstWorkshop.showPreview', () => refresh(vscode.window.activeTextEditor, true)),
+        vscode.commands.registerCommand('typstWorkshop.openHeading', async (heading: Heading) => {
+            if (!model?.ordered.includes(heading) || !vscode.workspace.isTrusted) return;
+            const source = await vscode.workspace.openTextDocument(vscode.Uri.file(heading.file));
+            const position = new vscode.Position(heading.line, 0);
+            const editor = await vscode.window.showTextDocument(source, {
+                viewColumn: current?.viewColumn, selection: new vscode.Range(position, position)
+            });
+            await show(editor, true);
+            const target = model?.ordered.find(item => item.id === heading.id);
+            if (target) jump(target);
+        }),
+        onPdf(artifact => {
+            artifacts.set(artifact.root.fsPath, artifact);
+            if (current?.document.languageId === 'typst') refresh(current);
+        }),
+        vscode.window.onDidChangeActiveTextEditor(editor => refresh(editor)),
+        vscode.workspace.onDidGrantWorkspaceTrust(() => refresh()),
+        vscode.workspace.onDidChangeTextDocument(event => {
+            if (event.document === current?.document && event.document.languageId === 'markdown' && panel) {
+                clearTimeout(timer);
+                timer = setTimeout(() => refresh(current), 120);
+            }
+        }),
+        vscode.window.onDidChangeTextEditorSelection(event => {
+            if (event.textEditor !== current || current.document.languageId !== 'typst') return;
+            clearTimeout(timer);
+            timer = setTimeout(() => follow(event.textEditor), 100);
+        }),
+        { dispose() {
+            generation++;
+            clearTimeout(timer);
+            panel?.dispose();
+        } }
+    );
+    refresh();
+}
