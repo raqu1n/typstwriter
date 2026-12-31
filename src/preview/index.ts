@@ -27,10 +27,15 @@ button:disabled { opacity:.4; cursor:default; }
 button:focus-visible, input:focus-visible, select:focus-visible { outline:1px solid var(--vscode-focusBorder); outline-offset:-1px; }
 output { min-width:44px; text-align:center; font-size:12px; font-variant-numeric:tabular-nums; }
 input, select { box-sizing:border-box; height:28px; border:1px solid var(--vscode-input-border, transparent);
-  border-radius:2px; padding:0 8px; background:var(--vscode-input-background); color:var(--vscode-input-foreground); font:inherit; }
+  border-radius:5px; padding:0 8px; background:var(--vscode-input-background); color:var(--vscode-input-foreground); font:inherit; }
 select { background:var(--vscode-dropdown-background); color:var(--vscode-dropdown-foreground); border-color:var(--vscode-dropdown-border, transparent); }
 input::placeholder { color:var(--vscode-input-placeholderForeground); }
-input[type=search] { width:180px; min-width:90px; }
+ .search-field { position:relative; display:flex; align-items:center; min-width:0; }
+.search-icon { position:absolute; left:10px; width:11px; height:11px; box-sizing:border-box;
+  border:1.5px solid var(--vscode-input-placeholderForeground); border-radius:50%; pointer-events:none; }
+.search-icon::after { content:""; position:absolute; width:5px; height:1.5px; right:-4px; bottom:-2px;
+  background:var(--vscode-input-placeholderForeground); transform:rotate(45deg); border-radius:1px; }
+input[type=search] { width:180px; min-width:90px; padding-left:30px; }
 #matches { padding:0 4px; color:var(--vscode-descriptionForeground); font-size:12px; white-space:nowrap; }
 main { padding:12px; overflow-wrap:anywhere }
 section { position:relative; margin:0 auto 12px; background:white }
@@ -40,7 +45,7 @@ canvas { display:block; width:100% }
 <div class="zoom-controls"><button value="-0.2" aria-label="Zoom out" title="Zoom out">−</button>
 <output aria-label="Zoom level"></output><button value="0.2" aria-label="Zoom in" title="Zoom in">+</button>
 <select aria-label="Zoom mode"><option value="manual">Custom</option><option value="width">Fit Width</option><option value="page">Fit Page</option><option value="actual">Actual Size</option></select></div>
-<div class="search-controls"><input type="search" aria-label="Search PDF" placeholder="Find in PDF"><span id="matches" role="status" aria-live="polite"></span><button id="previous" disabled aria-label="Previous match" title="Previous match">↑</button><button id="next" disabled aria-label="Next match" title="Next match">↓</button></div></header>
+<div class="search-controls"><div class="search-field"><span class="search-icon" aria-hidden="true"></span><input type="search" aria-label="Search PDF" placeholder="Find in PDF"></div><span id="matches" role="status" aria-live="polite"></span><button id="previous" disabled aria-label="Previous match" title="Previous match">↑</button><button id="next" disabled aria-label="Next match" title="Next match">↓</button></div></header>
 <main></main><script type="module" src="${assets}/viewer.js"></script></body></html>`;
 }
 
