@@ -189,7 +189,7 @@ async function receive(message: PreviewMessage) {
     });
     active = pdf;
     await render(pdf, state?.scroll ?? 0);
-    if (!searchInput.hidden && searchInput.value) void search();
+    if (searchInput.value) void search();
 }
 
 toolbar.querySelectorAll<HTMLButtonElement>('button[value]').forEach(button => {
@@ -272,7 +272,8 @@ async function search() {
         }
     }
     matches = found;
-    searchCount.textContent = matches.length ? '1 / ' + matches.length : '0 matches';
+    searchCount.textContent = query ? (matches.length ? '1 / ' + matches.length : 'No results') : '';
+    previous.disabled = next.disabled = matches.length === 0;
     await refreshHighlights();
     if (matches.length) pages[matches[0].page]?.scrollIntoView();
 }
@@ -289,14 +290,12 @@ next.onclick = () => navigate(1);
 window.addEventListener('keydown', event => {
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'f') {
         event.preventDefault();
-        searchInput.hidden = previous.hidden = next.hidden = false;
         searchInput.focus();
-    } else if (event.key === 'Escape' && !searchInput.hidden) {
-        searchInput.hidden = previous.hidden = next.hidden = true;
-        searchCount.textContent = '';
-        searchRevision++;
-        matches = [];
-        void refreshHighlights();
+        searchInput.select();
+    } else if (event.key === 'Escape' && document.activeElement === searchInput) {
+        searchInput.value = '';
+        void search();
+        searchInput.blur();
     } else if (event.key === 'Enter' && document.activeElement === searchInput) {
         event.preventDefault();
         navigate(event.shiftKey ? -1 : 1);
