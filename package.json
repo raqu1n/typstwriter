@@ -1,0 +1,77 @@
+{
+  "name": "typst-workshop",
+  "displayName": "Typst Workshop",
+  "description": "Build and navigate multi-file Typst documents with a companion preview.",
+  "publisher": "raqu1n",
+  "version": "0.1.9",
+  "private": true,
+  "engines": { "vscode": "^1.100.0" },
+  "categories": ["Programming Languages", "Other"],
+  "main": "./dist/extension.js",
+  "activationEvents": ["onLanguage:typst", "onLanguage:markdown"],
+  "capabilities": {
+    "untrustedWorkspaces": { "supported": false },
+    "virtualWorkspaces": { "supported": false }
+  },
+  "contributes": {
+    "languages": [{
+      "id": "typst",
+      "aliases": ["Typst", "typst"],
+      "extensions": [".typ"],
+      "configuration": "./syntaxes/language-configuration.json"
+    }],
+    "grammars": [{
+      "language": "typst",
+      "scopeName": "text.typst",
+      "path": "./syntaxes/typst.tmLanguage.json"
+    }],
+    "commands": [
+      { "command": "typstWorkshop.showOutline", "title": "Typst Workshop: Show Document Outline" },
+      { "command": "typstWorkshop.compile", "title": "Typst Workshop: Compile Root" },
+      { "command": "typstWorkshop.selectRoot", "title": "Typst Workshop: Select Root" },
+      { "command": "typstWorkshop.clearRoot", "title": "Typst Workshop: Clear Root" },
+      { "command": "typstWorkshop.listFonts", "title": "Typst Workshop: List Fonts" },
+      { "command": "typstWorkshop.runCommand", "title": "Typst Workshop: Run Typst Command" },
+      { "command": "typstWorkshop.restartBuild", "title": "Typst Workshop: Restart Build" },
+      { "command": "typstWorkshop.showPreview", "title": "Typst Workshop: Show Preview" }
+    ],
+    "viewsWelcome": [{
+      "view": "typstWorkshop.outline",
+      "contents": "Open a Typst file to see document headings.\n[Select Root](command:typstWorkshop.selectRoot)"
+    }],
+    "views": {
+      "explorer": [{ "id": "typstWorkshop.outline", "name": "Typst Outline" }]
+    },
+    "configuration": {
+      "title": "Typst Workshop",
+      "properties": {
+        "typstWorkshop.executable": { "type": "string", "default": "typst", "description": "Typst executable on the extension host." },
+        "typstWorkshop.rootFile": { "type": "string", "default": "", "description": "Main Typst file relative to the workspace folder." },
+        "typstWorkshop.fontPaths": { "type": "array", "items": { "type": "string" }, "default": [], "description": "Additional font directories." },
+        "typstWorkshop.inputs": { "type": "object", "additionalProperties": { "type": "string" }, "default": {}, "description": "Values for sys.inputs." },
+        "typstWorkshop.extraArgs": { "type": "array", "items": { "type": "string" }, "default": [], "description": "Additional compiler arguments, one token per item." },
+        "typstWorkshop.outputDirectory": { "type": "string", "default": "", "description": "Destination directory for generated PDFs." },
+        "typstWorkshop.autoCompile": { "type": "boolean", "default": true, "description": "Recompile the root when project files change." },
+        "typstWorkshop.autoPreview": { "type": "boolean", "default": true, "description": "Open a companion preview for Typst and Markdown." },
+        "typstWorkshop.followHeadings": { "type": "boolean", "default": true, "description": "Reveal the heading when entering a different section." }
+      }
+    }
+  },
+  "scripts": {
+    "check": "tsc --noEmit",
+    "build": "npm run check && node build.mjs",
+    "vscode:prepublish": "npm run build",
+    "pack": "vsce package --no-dependencies --allow-missing-repository --skip-license --readme-path DEVELOPMENT.md",
+    "test": "node --test test/unit/*.test.mjs test/integration/*.test.mjs"
+  },
+  "devDependencies": {
+    "@types/markdown-it": "^14.1.2",
+    "@types/node": "^22.0.0",
+    "@types/vscode": "1.100.0",
+    "@vscode/vsce": "^3.6.0",
+    "esbuild": "^0.25.0",
+    "markdown-it": "^14.1.0",
+    "pdfjs-dist": "4.10.38",
+    "typescript": "5.9.3"
+  }
+}
