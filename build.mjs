@@ -17,10 +17,11 @@ await Promise.all([
     bundle: true,
     platform: 'browser',
     format: 'esm',
-    external: ['./pdfjs/build/pdf.mjs'],
+    legalComments: 'eof',
     outfile: 'dist/viewer.js',
   }),
-  ...['build/pdf.mjs', 'build/pdf.worker.mjs', 'LICENSE', 'cmaps', 'standard_fonts'].map(
+  cp('node_modules/pdfjs-dist/build/pdf.worker.mjs', 'dist/pdfjs/pdf.worker.js'),
+  ...[ 'LICENSE', 'cmaps', 'standard_fonts'].map(
     path => cp('node_modules/pdfjs-dist/' + path, 'dist/pdfjs/' + path, { recursive: true })
   ),
 ]);

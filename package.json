@@ -3,7 +3,7 @@
   "displayName": "Typst Workshop",
   "description": "Build and navigate multi-file Typst documents with a companion preview.",
   "publisher": "raqu1n",
-  "version": "0.1.0",
+  "version": "0.1.9",
   "private": true,
   "engines": { "vscode": "^1.100.0" },
   "categories": ["Programming Languages", "Other"],
@@ -26,6 +26,7 @@
       "path": "./syntaxes/typst.tmLanguage.json"
     }],
     "commands": [
+      { "command": "typstWorkshop.showOutline", "title": "Typst Workshop: Show Document Outline" },
       { "command": "typstWorkshop.compile", "title": "Typst Workshop: Compile Root" },
       { "command": "typstWorkshop.selectRoot", "title": "Typst Workshop: Select Root" },
       { "command": "typstWorkshop.clearRoot", "title": "Typst Workshop: Clear Root" },
@@ -34,8 +35,12 @@
       { "command": "typstWorkshop.restartBuild", "title": "Typst Workshop: Restart Build" },
       { "command": "typstWorkshop.showPreview", "title": "Typst Workshop: Show Preview" }
     ],
+    "viewsWelcome": [{
+      "view": "typstWorkshop.outline",
+      "contents": "Open a Typst file to see document headings.\n[Select Root](command:typstWorkshop.selectRoot)"
+    }],
     "views": {
-      "explorer": [{ "id": "typstWorkshop.outline", "name": "Typst Outline", "when": "editorLangId == typst" }]
+      "explorer": [{ "id": "typstWorkshop.outline", "name": "Typst Outline" }]
     },
     "configuration": {
       "title": "Typst Workshop",
