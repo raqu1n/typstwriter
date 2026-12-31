@@ -20,3 +20,7 @@ Keep the root `PLAN.md` local and untracked. Consult it when available before ch
 ## Git
 
 Always use short Conventional Commits. Write an imperative subject such as `feat: bundle Typst highlighting` or `docs: clarify root selection`. Keep each commit focused. Review the staged diff and include only intended files.
+
+Use a dedicated branch for each task. Match the branch prefix to the commit type, e.g. `feat/outline`, `fix/root-selection` or `chore/tooling`. Keep merges and pushes under user control.
+
+See DEVELOPMENT.md for tool versions, branch dependencies, build commands and manual acceptance checks.
