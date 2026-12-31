@@ -40,3 +40,9 @@ test('follow section boundaries across includes', async () => {
     assert.equal(result.current(chapter, 6).title, 'Measurements');
     assert.equal(result.tree[1].children[0], result.current(chapter, 4));
 });
+
+test('collect every BibTeX file in a bibliography tuple', async () => {
+    const { dependencies } = await load('src/projects/graph.ts');
+    const edges = dependencies('#bibliography(("a.bib", "b.bib"))', root, dirname(root));
+    assert.deepEqual(edges.bibliographies, ['a.bib', 'b.bib'].map(name => resolve(dirname(root), name)));
+});
