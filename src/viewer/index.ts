@@ -11,7 +11,7 @@ const toolbar = document.querySelector('header')!;
 const positions = new Map<string, { scroll: number; zoom: number; mode: string }>();
 let key = '';
 let zoom = 1;
-let mode = "manual";
+let mode = 'actual';
 const zoomMode = toolbar.querySelector("select")!;
 const zoomInput = toolbar.querySelector<HTMLInputElement>('.zoom-value input')!;
 let revision = 0;
@@ -149,7 +149,7 @@ async function receive(message: PreviewMessage) {
     pending = message.heading;
     const state = positions.get(key);
     zoom = state?.zoom ?? 1;
-    mode = state?.mode ?? "manual";
+    mode = state?.mode ?? 'actual';
     zoomMode.value = mode;
     main.textContent = 'Loading PDF…';
     worker ??= startWorker();
@@ -196,13 +196,17 @@ async function receive(message: PreviewMessage) {
 toolbar.querySelectorAll<HTMLButtonElement>('button[value]').forEach(button => {
     button.onclick = () => {
         if (!active) return;
-        mode = "manual";
-        zoomMode.value = mode;
         const old = zoom;
         zoom = Math.max(0.4, Math.min(3, zoom + Number(button.value)));
+        updateZoomMode();
         void render(active, main.scrollTop * zoom / old);
     };
 });
+
+function updateZoomMode() {
+    mode = Math.round(zoom * 100) === 100 ? 'actual' : 'manual';
+    zoomMode.value = mode;
+}
 
 function applyZoomInput() {
     const value = zoomInput.value.trim().replace(/%$/, '').trim();
@@ -214,8 +218,7 @@ function applyZoomInput() {
     const old = zoom;
     zoom = Math.max(0.1, Math.min(5, percentage / 100));
     zoomInput.value = String(Math.round(zoom * 100));
-    mode = 'manual';
-    zoomMode.value = mode;
+    updateZoomMode();
     void render(active, main.scrollTop * zoom / old);
 }
 zoomInput.addEventListener('change', applyZoomInput);

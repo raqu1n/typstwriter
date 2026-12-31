@@ -46,7 +46,7 @@ canvas { display:block; width:100% }
 <body><header hidden aria-label="PDF toolbar">
 <div class="zoom-controls"><button value="-0.2" aria-label="Zoom out" title="Zoom out">−</button>
 <label class="zoom-value"><input type="text" inputmode="decimal" aria-label="Zoom percentage" title="Zoom percentage"><span aria-hidden="true">%</span></label><button value="0.2" aria-label="Zoom in" title="Zoom in">+</button>
-<select aria-label="Zoom mode"><option value="manual">Custom</option><option value="width">Fit Width</option><option value="page">Fit Page</option><option value="actual">Actual Size</option></select></div>
+<select aria-label="Zoom mode"><option value="manual" hidden disabled>Custom</option><option value="width">Fit Width</option><option value="page">Fit Page</option><option value="actual">Actual Size</option></select></div>
 <div class="search-controls"><div class="search-field"><span class="search-icon" aria-hidden="true"></span><input type="search" aria-label="Search PDF" placeholder="Find in PDF"></div><span id="matches" role="status" aria-live="polite"></span><button id="previous" disabled aria-label="Previous match" title="Previous match">↑</button><button id="next" disabled aria-label="Next match" title="Next match">↓</button></div></header>
 <main></main><script type="module" src="${assets}/viewer.js"></script></body></html>`;
 }
