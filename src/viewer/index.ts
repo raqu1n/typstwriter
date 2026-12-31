@@ -1,3 +1,4 @@
+import * as pdfLibrary from 'pdfjs-dist';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import type { PreviewMessage } from './messages';
 
@@ -18,13 +19,20 @@ let active: PDFDocumentProxy | undefined;
 let pending: number | undefined;
 let destinations: unknown[] = [];
 
-async function library() {
-    const pdf: typeof import('pdfjs-dist') = await import(base + '/build/pdf.mjs');
-    pdf.GlobalWorkerOptions.workerSrc = base + '/build/pdf.worker.mjs';
-    return pdf;
+// VS Code serves local assets on a different origin. Create the module
+// worker from the packaged bytes so it runs inside the webview origin.
+async function startWorker() {
+    const response = await fetch(base + '/pdf.worker.js');
+    if (!response.ok) throw new Error('PDF worker unavailable: ' + response.status);
+    const url = URL.createObjectURL(new Blob([await response.arrayBuffer()], { type: 'text/javascript' }));
+    pdfLibrary.GlobalWorkerOptions.workerPort = new Worker(url, { type: 'module' });
+    window.addEventListener('pagehide', () => URL.revokeObjectURL(url), { once: true });
 }
 
-function loadPdf(pdf: typeof import('pdfjs-dist'), bytes: Uint8Array) {
+let worker: Promise<void> | undefined;
+
+function loadPdf(bytes: Uint8Array) {
+    const pdf = pdfLibrary;
     return pdf.getDocument({
         data: bytes, isEvalSupported: false,
         standardFontDataUrl: base + '/standard_fonts/',
@@ -136,9 +144,10 @@ async function receive(message: PreviewMessage) {
     const state = positions.get(key);
     zoom = state?.zoom ?? 1;
     main.textContent = 'Loading PDF…';
-    const pdfjs = await library();
+    worker ??= startWorker();
+    await worker;
     if (revision !== version) return;
-    loading = loadPdf(pdfjs, message.bytes);
+    loading = loadPdf(new Uint8Array(message.bytes));
     const pdf = await loading.promise;
     const bookmarks = await pdf.getOutline();
     if (revision !== version) return;
@@ -174,8 +183,8 @@ toolbar.querySelectorAll('button').forEach(button => {
 });
 window.addEventListener('message', event => {
     const expected = revision + (event.data.kind === 'jump' ? 0 : 1);
-    void receive(event.data).catch(() => {
-        if (expected === revision) main.textContent = 'Unable to display this PDF.';
+    void receive(event.data).catch(error => {
+        if (expected === revision) main.textContent = 'Unable to display this PDF: ' + String(error);
     });
 });
 bridge.postMessage('ready');

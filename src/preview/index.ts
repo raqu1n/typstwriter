@@ -163,7 +163,8 @@ export function activatePreview(context: vscode.ExtensionContext, onPdf: vscode.
             if (target) jump(target);
             return;
         }
-        const bytes = await vscode.workspace.fs.readFile(artifact.pdf);
+        // A Node Buffer can arrive as a JSON object in the webview. Send a plain typed array.
+        const bytes = Uint8Array.from(await readFile(artifact.pdf.fsPath));
         if (token !== generation || !panel) return;
         displayed = artifact;
         send({ kind: 'pdf', key: root.toString(), bytes, titles: next.ordered.map(item => item.title),
