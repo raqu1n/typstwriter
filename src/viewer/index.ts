@@ -188,9 +188,10 @@ async function receive(message: PreviewMessage) {
     });
     active = pdf;
     await render(pdf, state?.scroll ?? 0);
+    if (!searchInput.hidden && searchInput.value) void search();
 }
 
-toolbar.querySelectorAll('button').forEach(button => {
+toolbar.querySelectorAll<HTMLButtonElement>('button[value]').forEach(button => {
     button.onclick = () => {
         if (!active) return;
         mode = "manual";
@@ -199,6 +200,58 @@ toolbar.querySelectorAll('button').forEach(button => {
         zoom = Math.max(0.4, Math.min(3, zoom + Number(button.value)));
         void render(active, window.scrollY * zoom / old);
     };
+});
+
+const searchInput = toolbar.querySelector<HTMLInputElement>('input[type=search]')!;
+const searchCount = toolbar.querySelector<HTMLElement>('#matches')!;
+const previous = toolbar.querySelector<HTMLButtonElement>('#previous')!;
+const next = toolbar.querySelector<HTMLButtonElement>('#next')!;
+let searchRevision = 0;
+let matches: number[] = [];
+let selectedMatch = 0;
+async function search() {
+    const version = ++searchRevision;
+    const pdf = active;
+    const query = searchInput.value.trim().toLocaleLowerCase();
+    matches = [];
+    selectedMatch = 0;
+    if (pdf && query) {
+        for (let page = 1; page <= pdf.numPages; page++) {
+            const content = await (await pdf.getPage(page)).getTextContent();
+            if (version !== searchRevision || pdf !== active) return;
+            const text = content.items.map(item => 'str' in item ? item.str : '').join(' ').toLocaleLowerCase();
+            let index = 0;
+            while ((index = text.indexOf(query, index)) >= 0) {
+                matches.push(page - 1);
+                index += query.length;
+            }
+        }
+    }
+    searchCount.textContent = matches.length ? '1 / ' + matches.length : '0 matches';
+    if (matches.length) pages[matches[0]]?.scrollIntoView();
+}
+function navigate(direction: number) {
+    if (!matches.length) return;
+    selectedMatch = (selectedMatch + direction + matches.length) % matches.length;
+    searchCount.textContent = (selectedMatch + 1) + ' / ' + matches.length;
+    pages[matches[selectedMatch]]?.scrollIntoView();
+}
+searchInput.oninput = () => { void search(); };
+previous.onclick = () => navigate(-1);
+next.onclick = () => navigate(1);
+window.addEventListener('keydown', event => {
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'f') {
+        event.preventDefault();
+        searchInput.hidden = previous.hidden = next.hidden = false;
+        searchInput.focus();
+    } else if (event.key === 'Escape' && !searchInput.hidden) {
+        searchInput.hidden = previous.hidden = next.hidden = true;
+        searchCount.textContent = '';
+        searchRevision++;
+    } else if (event.key === 'Enter' && document.activeElement === searchInput) {
+        event.preventDefault();
+        navigate(event.shiftKey ? -1 : 1);
+    }
 });
 zoomMode.onchange = () => {
     mode = zoomMode.value;

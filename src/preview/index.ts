@@ -22,7 +22,9 @@ section { margin:0 auto 12px; background:white }
 canvas { display:block; width:100% }
 </style></head>
 <body><header hidden><button value="-0.2" aria-label="Zoom out">−</button>
-<output></output> <button value="0.2" aria-label="Zoom in">+</button> <select aria-label="Zoom mode"><option value="manual">Custom</option><option value="width">Fit Width</option><option value="page">Fit Page</option><option value="actual">Actual Size</option></select></header>
+<output></output> <button value="0.2" aria-label="Zoom in">+</button>
+<select aria-label="Zoom mode"><option value="manual">Custom</option><option value="width">Fit Width</option><option value="page">Fit Page</option><option value="actual">Actual Size</option></select>
+<input type="search" aria-label="Search PDF" placeholder="Find in PDF" hidden><span id="matches"></span><button id="previous" hidden aria-label="Previous match">↑</button><button id="next" hidden aria-label="Next match">↓</button></header>
 <main></main><script type="module" src="${assets}/viewer.js"></script></body></html>`;
 }
 
