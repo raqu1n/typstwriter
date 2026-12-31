@@ -51,6 +51,15 @@ export function dependencies(source: string, file: string, sandbox: string): Dep
             else edges.imports.push(target);
         }
     }
+    // Typst accepts a tuple of bibliography paths as well as a single string.
+    for (const list of source.matchAll(/#bibliography\s*\(\s*\(([^)]*)\)/g)) {
+        for (const match of list[1].matchAll(/"([^"]+\.bib)"/gi)) {
+            const value = match[1];
+            edges.bibliographies.push(value.startsWith('/')
+                ? path.resolve(sandbox, value.slice(1))
+                : path.resolve(path.dirname(file), value));
+        }
+    }
     return edges;
 }
 

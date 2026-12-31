@@ -1,6 +1,6 @@
 import * as vscode from 'vscode';
 import * as path from 'node:path';
-import { readFile } from 'node:fs/promises';
+import { readFile, readdir } from 'node:fs/promises';
 import { dependencies, entries, filesForRoot, Graph } from './graph';
 
 const graphs = new Map<string, Promise<Graph>>();
@@ -62,7 +62,7 @@ export async function selectRoot(source: vscode.Uri): Promise<void> {
     });
     const root = selected?.[0];
     if (!root) return;
-    if (sandboxFor(root) !== sandboxFor(source)) throw new Error('Choose a root in the same workspace folder.');
+    if (vscode.workspace.getWorkspaceFolder(source) && sandboxFor(root) !== sandboxFor(source)) throw new Error('Choose a root in the same workspace folder.');
     remember(source, root);
 }
 
@@ -71,9 +71,34 @@ export function clearRoot(source: vscode.Uri): void {
     selections.clear();
 }
 
+// A loose chapter can be opened without a workspace. Inspect only direct
+// siblings and ancestor files, then follow literal dependencies from the root.
+async function looseRoot(source: vscode.Uri) {
+    const graph: Graph = new Map();
+    let folder = path.dirname(source.fsPath);
+    for (let depth = 0; depth < 6 && folder !== path.dirname(folder); depth++) {
+        const names = await readdir(folder).catch(() => [] as string[]);
+        for (const name of names.filter(name => name.endsWith('.typ')).slice(0, 100)) {
+            const file = path.join(folder, name);
+            const content = await readFile(file, 'utf8').catch(() => '');
+            graph.set(file, dependencies(content, file, folder));
+        }
+        const candidates = entries(graph, source.fsPath).filter(file => file !== source.fsPath);
+        if (candidates.length === 1) return vscode.Uri.file(candidates[0]!);
+        if (candidates.length > 1) {
+            const choice = await vscode.window.showQuickPick(candidates, { title: 'Choose a Typst root' });
+            return choice ? vscode.Uri.file(choice) : undefined;
+        }
+        if (names.includes('.git') || names.includes('typst.toml')) break;
+        folder = path.dirname(folder);
+    }
+    return source;
+}
+
 export async function resolveRoot(source: vscode.Uri): Promise<vscode.Uri | undefined> {
     const folder = vscode.workspace.getWorkspaceFolder(source)?.uri;
-    if (!folder || source.scheme !== 'file') return source;
+    if (source.scheme !== 'file') return source;
+    if (!folder) return pins.get(sandboxFor(source)) ?? looseRoot(source);
     const configured = vscode.workspace.getConfiguration('typstWorkshop', source).get<string>('rootFile');
     if (configured) {
         const root = vscode.Uri.file(path.resolve(folder.fsPath, configured));
@@ -108,6 +133,17 @@ export async function projectFiles(source: vscode.Uri): Promise<vscode.Uri[]> {
     if (!root) return [];
     const folder = vscode.workspace.getWorkspaceFolder(source)?.uri;
     const graph = folder ? await graphFor(folder) : new Map();
+    if (!folder) {
+        const pending = [root.fsPath];
+        while (pending.length && graph.size < 2000) {
+            const file = pending.pop()!;
+            if (graph.has(file)) continue;
+            const content = await readFile(file, 'utf8').catch(() => '');
+            const edges = dependencies(content, file, sandboxFor(root));
+            graph.set(file, edges);
+            pending.push(...edges.includes, ...edges.imports);
+        }
+    }
     const files = filesForRoot(graph, root.fsPath);
     for (const input of reads.get(root.fsPath) ?? []) files.add(input);
     return [...files].filter(file => /\.(typ|bib)$/i.test(file)).map(file => vscode.Uri.file(file));
