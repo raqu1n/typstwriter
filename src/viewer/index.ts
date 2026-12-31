@@ -12,6 +12,9 @@ const positions = new Map<string, { scroll: number; zoom: number }>();
 let key = '';
 let zoom = 1;
 let revision = 0;
+// A status or Markdown message can arrive between two builds. Keep the
+// teardown barrier until PDF.js releases the shared worker port.
+let released = Promise.resolve();
 let loading: ReturnType<typeof loadPdf> | undefined;
 let pages: HTMLElement[] = [];
 let observer: IntersectionObserver | undefined;
@@ -44,7 +47,7 @@ function clear() {
     if (key) positions.set(key, { scroll: window.scrollY, zoom });
     revision++;
     observer?.disconnect();
-    void loading?.destroy();
+    if (loading) released = loading.destroy();
     loading = undefined;
     active = undefined;
     pages = [];
@@ -145,10 +148,11 @@ async function receive(message: PreviewMessage) {
     zoom = state?.zoom ?? 1;
     main.textContent = 'Loading PDF…';
     worker ??= startWorker();
-    await worker;
+    await Promise.all([worker, released]);
     if (revision !== version) return;
     loading = loadPdf(new Uint8Array(message.bytes));
     const pdf = await loading.promise;
+    if (revision !== version) return;
     const bookmarks = await pdf.getOutline();
     if (revision !== version) return;
     type Bookmark = NonNullable<typeof bookmarks>[number];
