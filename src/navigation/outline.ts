@@ -20,34 +20,6 @@ function plainTitle(value: string) {
         .replace(/\\([*_\[\]])/g, '$1').replace(/\s+/g, ' ').trim();
 }
 
-function parseHeading(lines: string[], line: number) {
-    const text = lines[line];
-    const markup = /^\s*(=+)\s+(.+)/.exec(text);
-    if (markup) return { level: markup[1].length, title: plainTitle(markup[2]) };
-
-    if (!/^\s*#heading\s*[(\[]/.test(text)) return;
-    // Allow a multiline argument list and nested formatting inside the body.
-    const source = lines.slice(line, line + 32).join('\n');
-    const call = /^\s*#heading\s*(?:\(([^)]*)\))?\s*/.exec(source);
-    if (!call) return;
-    const args = call[1] ?? '';
-    const level = Number(/\blevel:\s*(\d+)/.exec(args)?.[1] ?? 1);
-    const start = call[0].length;
-    if (source[start] !== '[') {
-        const body = /(?:^|,)\s*(?:body:\s*)?(?:"([^"]+)"|\[([^\]]+)\])/.exec(args);
-        if (body) return { level, title: plainTitle(body[1] ?? body[2]) };
-        return;
-    }
-    let depth = 1;
-    for (let i = start + 1; i < source.length; i++) {
-        if (source[i] === '\\') i++;
-        else if (source[i] === '[') depth++;
-        else if (source[i] === ']' && --depth === 0) {
-            return { level, title: plainTitle(source.slice(start + 1, i)) };
-        }
-    }
-}
-
 // Keep include occurrences separate: one source file may belong to several sections.
 export async function outline(root: string, read: (file: string) => Promise<string>,
     resolve: (file: string, path: string) => string | undefined) {
@@ -86,9 +58,11 @@ export async function outline(root: string, read: (file: string) => Promise<stri
                 sections.push({ line: line + 1, heading: stack.at(-1) });
                 continue;
             }
-            const parsed = parseHeading(lines, line);
-            if (!parsed?.title) continue;
-            const { level, title } = parsed;
+            const match = /^\s*(=+)\s+(.+)/.exec(text);
+            if (!match) continue;
+            const level = match[1].length;
+            const title = plainTitle(match[2]);
+            if (!title) continue;
             const heading: Heading = { id: path + ':' + line, file, line, level, title, children: [] };
             while (stack.length && stack[stack.length - 1].level >= level) stack.pop();
             (stack.at(-1)?.children ?? tree).push(heading);

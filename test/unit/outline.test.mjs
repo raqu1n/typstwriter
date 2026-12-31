@@ -7,14 +7,16 @@ const bundle = await build({
 });
 const { outline } = await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].contents).toString('base64'));
 
-test('nest formatted headings and explicit levels across chapter files', async () => {
+test('show manual root and chapter headings, preserving nested includes and PDF order', async () => {
     const files = {
-        root: '= *Results* <results>\n#include("chapter.typ")\n= Discussion',
-        'chapter.typ': '#heading(\n  level: 2,\n)[#emph[Findings]]\n=== Detail\n#heading(level: 2, "Summary")',
+        root: '= Front matter\n#include("chapter.typ")\n= Appendix',
+        'chapter.typ': '= *Results* <results>\n#heading[Generated]\n== Findings\n#include "detail.typ"\n== Summary',
+        'detail.typ': '=== Detail',
     };
     const model = await outline('root', async file => files[file], (_, file) => file);
-    assert.deepEqual(model.ordered.map(item => item.title), ['Results', 'Findings', 'Detail', 'Summary', 'Discussion']);
-    assert.deepEqual(model.tree[0].children.map(item => item.title), ['Findings', 'Summary']);
-    assert.equal(model.current('chapter.typ', 3), model.tree[0].children[0].children[0]);
-    assert.equal(model.current('root', 2), model.tree[1]);
+    assert.deepEqual(model.tree.map(item => item.title), ['Front matter', 'Results', 'Appendix']);
+    assert.deepEqual(model.tree[1].children.map(item => item.title), ['Findings', 'Summary']);
+    assert.equal(model.current('detail.typ', 0), model.tree[1].children[0].children[0]);
+    assert.deepEqual(model.ordered.map(item => item.title),
+        ['Front matter', 'Results', 'Findings', 'Detail', 'Summary', 'Appendix']);
 });

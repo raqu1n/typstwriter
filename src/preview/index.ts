@@ -229,13 +229,19 @@ export function activatePreview(context: vscode.ExtensionContext, onPdf: vscode.
                 const node = new vscode.TreeItem(item.title, item.children.length
                     ? vscode.TreeItemCollapsibleState.Expanded : vscode.TreeItemCollapsibleState.None);
                 node.id = item.id;
+                node.tooltip = vscode.workspace.asRelativePath(item.file) + ':' + (item.line + 1);
                 node.command = { command: 'typstWorkshop.openHeading', title: 'Open heading', arguments: [item] };
                 return node;
             }
         }),
+        vscode.commands.registerCommand('typstWorkshop.showOutline', () =>
+            vscode.commands.executeCommand('typstWorkshop.outline.focus')),
         vscode.commands.registerCommand('typstWorkshop.showPreview', () => refresh(vscode.window.activeTextEditor, true)),
         vscode.commands.registerCommand('typstWorkshop.openHeading', async (heading: Heading) => {
-            if (!model?.ordered.includes(heading) || !vscode.workspace.isTrusted) return;
+            if (!vscode.workspace.isTrusted) return;
+            const live = model?.ordered.find(item => item.id === heading.id && item.file === heading.file);
+            if (!live) return;
+            heading = live;
             const source = await vscode.workspace.openTextDocument(vscode.Uri.file(heading.file));
             const position = new vscode.Position(heading.line, 0);
             const editor = await vscode.window.showTextDocument(source, {
