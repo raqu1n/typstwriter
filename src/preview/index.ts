@@ -14,8 +14,8 @@ function shell(view: vscode.Webview, dist: vscode.Uri) {
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src ${view.cspSource}; worker-src blob: ${view.cspSource}; connect-src ${view.cspSource}; img-src ${view.cspSource} data:; style-src 'unsafe-inline'; font-src blob: data:">
 <meta name="assets" content="${assets}/pdfjs">
 <style>
-body { padding:0; overflow-anchor:none; color:var(--vscode-foreground); }
-header { position:sticky; top:0; left:0; z-index:1; box-sizing:border-box; width:100vw; display:flex; flex-wrap:wrap; align-items:center; gap:8px;
+body { margin:0; padding:0; height:100vh; display:flex; flex-direction:column; overflow:hidden; color:var(--vscode-foreground); }
+header { flex:none; display:flex; flex-wrap:wrap; align-items:center; gap:8px;
   padding:6px 10px; background:var(--vscode-editor-background); border-bottom:1px solid var(--vscode-panel-border, transparent); }
 header[hidden] { display:none; }
 .zoom-controls, .search-controls { display:flex; align-items:center; gap:2px; min-width:0; }
@@ -39,7 +39,7 @@ input::placeholder { color:var(--vscode-input-placeholderForeground); }
   background:var(--vscode-input-placeholderForeground); transform:rotate(45deg); border-radius:1px; }
 input[type=search] { width:180px; min-width:90px; padding-left:30px; }
 #matches { padding:0 4px; color:var(--vscode-descriptionForeground); font-size:12px; white-space:nowrap; }
-main { padding:12px; overflow-wrap:anywhere }
+main { position:relative; flex:1; min-height:0; overflow:auto; overflow-anchor:none; padding:12px; overflow-wrap:anywhere }
 section { position:relative; margin:0 auto 12px; background:white }
 canvas { display:block; width:100% }
 </style></head>
