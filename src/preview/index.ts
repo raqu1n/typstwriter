@@ -25,7 +25,9 @@ button { min-width:28px; height:28px; border:0; border-radius:4px; background:tr
 button:hover:not(:disabled) { background:var(--vscode-toolbar-hoverBackground); }
 button:disabled { opacity:.4; cursor:default; }
 button:focus-visible, input:focus-visible, select:focus-visible { outline:1px solid var(--vscode-focusBorder); outline-offset:-1px; }
-output { min-width:44px; text-align:center; font-size:12px; font-variant-numeric:tabular-nums; }
+ .zoom-value { position:relative; display:flex; align-items:center; }
+.zoom-value input { width:52px; padding:0 15px 0 4px; text-align:right; font-size:12px; font-variant-numeric:tabular-nums; }
+.zoom-value span { position:absolute; right:5px; font-size:12px; pointer-events:none; }
 input, select { box-sizing:border-box; height:28px; border:1px solid var(--vscode-input-border, transparent);
   border-radius:5px; padding:0 8px; background:var(--vscode-input-background); color:var(--vscode-input-foreground); font:inherit; }
 select { background:var(--vscode-dropdown-background); color:var(--vscode-dropdown-foreground); border-color:var(--vscode-dropdown-border, transparent); }
@@ -43,7 +45,7 @@ canvas { display:block; width:100% }
 </style></head>
 <body><header hidden aria-label="PDF toolbar">
 <div class="zoom-controls"><button value="-0.2" aria-label="Zoom out" title="Zoom out">−</button>
-<output aria-label="Zoom level"></output><button value="0.2" aria-label="Zoom in" title="Zoom in">+</button>
+<label class="zoom-value"><input type="text" inputmode="decimal" aria-label="Zoom percentage" title="Zoom percentage"><span aria-hidden="true">%</span></label><button value="0.2" aria-label="Zoom in" title="Zoom in">+</button>
 <select aria-label="Zoom mode"><option value="manual">Custom</option><option value="width">Fit Width</option><option value="page">Fit Page</option><option value="actual">Actual Size</option></select></div>
 <div class="search-controls"><div class="search-field"><span class="search-icon" aria-hidden="true"></span><input type="search" aria-label="Search PDF" placeholder="Find in PDF"></div><span id="matches" role="status" aria-live="polite"></span><button id="previous" disabled aria-label="Previous match" title="Previous match">↑</button><button id="next" disabled aria-label="Next match" title="Next match">↓</button></div></header>
 <main></main><script type="module" src="${assets}/viewer.js"></script></body></html>`;

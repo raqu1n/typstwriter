@@ -13,6 +13,7 @@ let key = '';
 let zoom = 1;
 let mode = "manual";
 const zoomMode = toolbar.querySelector("select")!;
+const zoomInput = toolbar.querySelector<HTMLInputElement>('.zoom-value input')!;
 let revision = 0;
 // A status message can arrive between two builds. Keep the
 // teardown barrier until PDF.js releases the shared worker port.
@@ -127,7 +128,7 @@ async function render(pdf: PDFDocumentProxy, scroll: number) {
     });
     main.replaceChildren(...pages);
     toolbar.hidden = false;
-    toolbar.querySelector('output')!.textContent = Math.round(zoom * 100) + '%';
+    zoomInput.value = String(Math.round(zoom * 100));
     window.scrollTo(0, scroll);
     if (pending !== undefined) await reveal(pdf, pending);
 }
@@ -201,6 +202,31 @@ toolbar.querySelectorAll<HTMLButtonElement>('button[value]').forEach(button => {
         zoom = Math.max(0.4, Math.min(3, zoom + Number(button.value)));
         void render(active, window.scrollY * zoom / old);
     };
+});
+
+function applyZoomInput() {
+    const value = zoomInput.value.trim().replace(/%$/, '').trim();
+    const percentage = Number(value);
+    if (!active || !value || !Number.isFinite(percentage) || percentage <= 0) {
+        zoomInput.value = String(Math.round(zoom * 100));
+        return;
+    }
+    const old = zoom;
+    zoom = Math.max(0.1, Math.min(5, percentage / 100));
+    zoomInput.value = String(Math.round(zoom * 100));
+    mode = 'manual';
+    zoomMode.value = mode;
+    void render(active, window.scrollY * zoom / old);
+}
+zoomInput.addEventListener('change', applyZoomInput);
+zoomInput.addEventListener('keydown', event => {
+    if (event.key === 'Enter') {
+        event.preventDefault();
+        zoomInput.blur();
+    } else if (event.key === 'Escape') {
+        zoomInput.value = String(Math.round(zoom * 100));
+        zoomInput.blur();
+    }
 });
 
 const searchInput = toolbar.querySelector<HTMLInputElement>('input[type=search]')!;
