@@ -1,0 +1,25 @@
+# Local workspace state
+/PLAN.md
+/.agents/
+/.aws/
+/.codex/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/launch.json
+!.vscode/tasks.json
+!.vscode/settings.json
+.DS_Store
+Thumbs.db
+
+# Dependencies and TypeScript output
+node_modules/
+out/
+dist/
+*.tsbuildinfo
+*.log
+
+# Extension tests and packaging
+.vscode-test*/
+coverage/
+*.vsix
+/test/fixtures/**/build/
