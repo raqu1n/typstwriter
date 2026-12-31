@@ -15,7 +15,7 @@ function shell(view: vscode.Webview, dist: vscode.Uri) {
 <meta name="assets" content="${assets}/pdfjs">
 <style>
 body { padding:0; overflow-anchor:none; color:var(--vscode-foreground); }
-header { position:sticky; top:0; z-index:1; display:flex; flex-wrap:wrap; align-items:center; gap:8px;
+header { position:sticky; top:0; left:0; z-index:1; box-sizing:border-box; width:100vw; display:flex; flex-wrap:wrap; align-items:center; gap:8px;
   padding:6px 10px; background:var(--vscode-editor-background); border-bottom:1px solid var(--vscode-panel-border, transparent); }
 header[hidden] { display:none; }
 .zoom-controls, .search-controls { display:flex; align-items:center; gap:2px; min-width:0; }
