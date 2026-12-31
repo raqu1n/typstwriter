@@ -1,3 +1,4 @@
+import { skipComment } from '../core/comments';
 import * as path from 'node:path';
 
 export interface Dependencies {
@@ -6,27 +7,11 @@ export interface Dependencies {
     bibliographies: string[];
 }
 
-function skipComment(source: string, start: number): number {
-    let depth = 1;
-    let offset = start + 2;
-    while (depth && offset < source.length) {
-        if (source.startsWith('/*', offset)) {
-            depth++;
-            offset += 2;
-        } else if (source.startsWith('*/', offset)) {
-            depth--;
-            offset += 2;
-        } else {
-            offset++;
-        }
-    }
-    return offset;
-}
-
 /** Extract literal paths only. Actual compiler reads supplement dynamic dependencies. */
 export function dependencies(source: string, file: string, sandbox: string): Dependencies {
     const edges: Dependencies = { includes: [], imports: [], bibliographies: [] };
-    const tokens = /\/\/[^\n]*|\/\*|\x60+|\\.|"(?:\\.|[^"\\])*"|\bbibliography\s*\(\s*\(|\b(include|import|bibliography)\b\s*(?:\(\s*)?("(?:\\.|[^"\\])*")/g;
+    const tokens = /\/\/[^\n]*|\/\*|\x60+|\\.|"(?:\\.|[^"\\])*"|#?[(\{]|[)\[\]}]|\bbibliography\s*\(\s*\(|\b(include|import|bibliography)\b\s*(?:\(\s*)?("(?:\\.|[^"\\])*")/g;
+    const modes = [false];
     let match: RegExpExecArray | null;
     while ((match = tokens.exec(source))) {
         if (match[0] === '/*') {
@@ -35,6 +20,14 @@ export function dependencies(source: string, file: string, sandbox: string): Dep
             const end = source.indexOf(match[0], tokens.lastIndex);
             if (end === -1) break;
             tokens.lastIndex = end + match[0].length;
+        } else if (/^#?[({]$/.test(match[0])) {
+            modes.push(match[0].startsWith('#') || Boolean(modes.at(-1)));
+        } else if (match[0] === '[') {
+            modes.push(false);
+        } else if (/^[)}\]]$/.test(match[0])) {
+            if (modes.length > 1) modes.pop();
+        } else if (!modes.at(-1) && source[match.index - 1] !== '#') {
+            continue;
         } else if (match[0].startsWith('bibliography') && !match[2]) {
             // Parse the tuple within the lexer so comments and raw text stay skipped.
             const item = /\s+|,|\/\/[^\n]*|\/\*|"(?:\\.|[^"\\])*"/y;

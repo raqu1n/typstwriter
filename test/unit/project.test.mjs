@@ -46,3 +46,15 @@ test('collect every BibTeX file in a bibliography tuple', async () => {
     const edges = dependencies('#bibliography(("a.bib", "b.bib"))', root, dirname(root));
     assert.deepEqual(edges.bibliographies, ['a.bib', 'b.bib'].map(name => resolve(dirname(root), name)));
 });
+
+test('ignore prose paths while preserving markup and code includes', async () => {
+    const { dependencies } = await load('src/projects/graph.ts');
+    const source = 'Please include "old.typ" here.\n#include "a.typ"\n#{ include "b.typ" }';
+    assert.deepEqual(dependencies(source, root, dirname(root)).includes,
+        ['a.typ', 'b.typ'].map(file => resolve(dirname(root), file)));
+});
+
+test('mask nested comments through the outer closing delimiter', async () => {
+    const { labels } = await load('src/language/references.ts');
+    assert.deepEqual(labels('/* outer /* inner */ <hidden> */ <shown>').map(entry => entry.key), ['shown']);
+});
