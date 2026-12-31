@@ -1,72 +1,347 @@
 {
   "name": "Typst",
   "scopeName": "text.typst",
-  "patterns": [{ "include": "#markup" }],
+  "patterns": [
+    {
+      "include": "#markup"
+    }
+  ],
   "repository": {
     "comments": {
       "patterns": [
-        { "name": "comment.line.double-slash.typst", "match": "(?<!:)//.*$" },
-        { "name": "comment.block.typst", "begin": "/\\*", "end": "\\*/", "patterns": [{ "include": "#comments" }] }
+        {
+          "name": "comment.line.double-slash.typst",
+          "match": "(?<!:)//.*$"
+        },
+        {
+          "name": "comment.block.typst",
+          "begin": "/\\*",
+          "end": "\\*/",
+          "patterns": [
+            {
+              "include": "#comments"
+            }
+          ]
+        }
       ]
     },
     "raw": {
       "patterns": [
-        { "name": "markup.raw.block.typst", "begin": "(`{3,})([\\w+-]*)", "end": "\\1" },
-        { "name": "markup.raw.inline.typst", "begin": "`", "end": "`" }
+        {
+          "name": "markup.raw.block.typst",
+          "begin": "(`{3,})([\\w+-]*)",
+          "end": "\\1"
+        },
+        {
+          "name": "markup.raw.inline.typst",
+          "begin": "`",
+          "end": "`"
+        }
       ]
     },
     "markup": {
       "patterns": [
-        { "include": "#comments" },
-        { "include": "#raw" },
-        { "name": "constant.character.escape.typst", "match": "\\\\." },
-        { "name": "markup.heading.typst", "begin": "^\\s*=+\\s+", "end": "$", "patterns": [{ "include": "#inline" }] },
-        { "name": "markup.list.typst", "match": "^\\s*(?:[-+/]|[0-9]+\\.)\\s+" },
-        { "include": "#inline" }
+        {
+          "include": "#comments"
+        },
+        {
+          "include": "#raw"
+        },
+        {
+          "include": "#escapes"
+        },
+        {
+          "name": "markup.heading.typst",
+          "begin": "^\\s*=+\\s+",
+          "end": "$",
+          "patterns": [
+            {
+              "include": "#inline"
+            }
+          ]
+        },
+        {
+          "name": "markup.list.typst",
+          "match": "^\\s*(?:[-+/]|[0-9]+\\.)\\s+"
+        },
+        {
+          "include": "#inline"
+        }
       ]
     },
     "inline": {
       "patterns": [
-        { "name": "markup.underline.link.typst", "match": "https?://[^\\s<>]+" },
-        { "name": "entity.name.tag.typst", "match": "<[\\w.:-]+>" },
-        { "name": "variable.other.reference.typst", "match": "@[\\w.:-]+" },
-        { "name": "markup.bold.typst", "match": "\\*[^*]+\\*" },
-        { "name": "markup.italic.typst", "match": "(?<!\\w)_[^_]+_(?!\\w)" },
-        { "name": "meta.math.typst", "begin": "\\$", "end": "\\$", "patterns": [
-          { "include": "#comments" },
-          { "include": "#string" },
-          { "name": "keyword.operator.math.typst", "match": "[+*/^_=<>-]" },
-          { "name": "variable.other.math.typst", "match": "[[:alpha:]][\\w.]*" },
-          { "include": "#number" }
-        ] },
-        { "name": "keyword.control.typst", "match": "#(?:include|import|let|set|show|if|else|for|while|return|break|continue|context)\\b" },
-        { "name": "support.function.typst", "match": "#[[:alpha:]_][\\w.-]*(?=[(\\[])" },
-        { "name": "variable.other.typst", "match": "#[[:alpha:]_][\\w.-]*" },
-        { "include": "#string" },
-        { "include": "#groups" }
+        {
+          "include": "#raw"
+        },
+        {
+          "name": "markup.underline.link.typst",
+          "match": "https?://[^\\s<>]+"
+        },
+        {
+          "include": "#references"
+        },
+        {
+          "name": "markup.bold.typst",
+          "begin": "(?<!\\w)\\*",
+          "end": "\\*|$",
+          "patterns": [
+            {
+              "include": "#inline"
+            }
+          ]
+        },
+        {
+          "name": "markup.italic.typst",
+          "begin": "(?<!\\w)_",
+          "end": "_(?!\\w)|$",
+          "patterns": [
+            {
+              "include": "#inline"
+            }
+          ]
+        },
+        {
+          "include": "#math"
+        },
+        {
+          "name": "constant.character.shorthand.typst",
+          "match": "---?|~|\\.\\.\\."
+        },
+        {
+          "name": "constant.language.typst",
+          "match": "#(?:true|false|none|auto)\\b"
+        },
+        {
+          "begin": "(#(?:set|show|let|import|include|if|for|while|context|return))\\b",
+          "beginCaptures": {
+            "1": {
+              "name": "keyword.control.typst"
+            }
+          },
+          "end": ";|$|(?=\\[)",
+          "patterns": [
+            {
+              "include": "#code"
+            }
+          ]
+        },
+        {
+          "begin": "(#[[:alpha:]_][\\w.-]*)(\\()",
+          "beginCaptures": {
+            "1": {
+              "name": "support.function.typst"
+            }
+          },
+          "end": "\\)",
+          "patterns": [
+            {
+              "include": "#code"
+            }
+          ]
+        },
+        {
+          "name": "keyword.control.typst",
+          "match": "#(?:include|import|let|set|show|if|else|for|while|return|break|continue|context|assert|panic)\\b"
+        },
+        {
+          "name": "support.function.typst",
+          "match": "#[[:alpha:]_][\\w.-]*(?=[(\\[])"
+        },
+        {
+          "name": "variable.other.typst",
+          "match": "#[[:alpha:]_][\\w.-]*"
+        },
+        {
+          "begin": "#\\{",
+          "end": "\\}",
+          "patterns": [
+            {
+              "include": "#code"
+            }
+          ]
+        },
+        {
+          "begin": "#\\(",
+          "end": "\\)",
+          "patterns": [
+            {
+              "include": "#code"
+            }
+          ]
+        },
+        {
+          "begin": "\\[",
+          "end": "\\]",
+          "patterns": [
+            {
+              "include": "#markup"
+            }
+          ]
+        },
+        {
+          "begin": "(?<=\\))\\(",
+          "end": "\\)",
+          "patterns": [
+            {
+              "include": "#code"
+            }
+          ]
+        }
       ]
     },
     "string": {
       "name": "string.quoted.double.typst",
-      "begin": "\"", "end": "\"",
-      "patterns": [{ "name": "constant.character.escape.typst", "match": "\\\\." }]
+      "begin": "\"",
+      "end": "\"",
+      "patterns": [
+        {
+          "name": "constant.character.escape.typst",
+          "match": "\\\\."
+        }
+      ]
     },
-    "number": { "name": "constant.numeric.typst", "match": "\\b[0-9]+(?:\\.[0-9]+)?(?:pt|em|cm|mm|in|deg|rad|%)?" },
+    "number": {
+      "name": "constant.numeric.typst",
+      "match": "\\b(?:0x[\\da-fA-F]+|0b[01]+|0o[0-7]+|\\d+(?:\\.\\d+)?(?:[eE][+-]?\\d+)?(?:pt|em|cm|mm|in|deg|rad|fr|%)?)"
+    },
     "groups": {
       "patterns": [
-        { "begin": "\\[", "end": "\\]", "patterns": [{ "include": "#markup" }] },
-        { "begin": "[({]", "end": "[)}]", "patterns": [
-          { "include": "#comments" },
-          { "include": "#string" },
-          { "include": "#raw" },
-          { "include": "#groups" },
-          { "include": "#number" },
-          { "name": "keyword.control.typst", "match": "\\b(?:let|if|else|for|in|while|return|set|show|import|include|as)\\b" },
-          { "name": "constant.language.typst", "match": "\\b(?:true|false|none|auto)\\b" },
-          { "name": "entity.name.function.typst", "match": "[[:alpha:]_][\\w-]*(?=\\()" },
-          { "name": "variable.parameter.typst", "match": "[[:alpha:]_][\\w-]*(?=:)" },
-          { "name": "entity.name.tag.typst", "match": "<[\\w.:-]+>" }
-        ] }
+        {
+          "begin": "\\[",
+          "end": "\\]",
+          "patterns": [
+            {
+              "include": "#markup"
+            }
+          ]
+        },
+        {
+          "begin": "\\(",
+          "end": "\\)",
+          "patterns": [
+            {
+              "include": "#code"
+            }
+          ]
+        },
+        {
+          "begin": "\\{",
+          "end": "\\}",
+          "patterns": [
+            {
+              "include": "#code"
+            }
+          ]
+        }
+      ]
+    },
+    "references": {
+      "patterns": [
+        {
+          "name": "entity.name.tag.typst",
+          "match": "<[\\w.:-]+>"
+        },
+        {
+          "name": "constant.other.reference.typst",
+          "match": "(?<![\\w@])@[\\w.:-]*[\\w:-]"
+        }
+      ]
+    },
+    "escapes": {
+      "patterns": [
+        {
+          "name": "constant.character.escape.typst",
+          "match": "\\\\(?:u\\{[0-9a-fA-F]+\\}|.|$)"
+        }
+      ]
+    },
+    "math": {
+      "name": "meta.math.typst",
+      "begin": "\\$",
+      "end": "\\$",
+      "patterns": [
+        {
+          "include": "#comments"
+        },
+        {
+          "include": "#string"
+        },
+        {
+          "include": "#escapes"
+        },
+        {
+          "name": "support.function.math.typst",
+          "match": "[[:alpha:]][\\w.]*(?=\\()"
+        },
+        {
+          "name": "keyword.operator.math.typst",
+          "match": "[-+*/^_=<>!&|:~]+"
+        },
+        {
+          "name": "variable.other.math.typst",
+          "match": "[[:alpha:]][\\w.]*"
+        },
+        {
+          "name": "variable.other.embedded.typst",
+          "match": "#[\\w.-]+"
+        },
+        {
+          "include": "#groups"
+        },
+        {
+          "include": "#number"
+        }
+      ]
+    },
+    "code": {
+      "patterns": [
+        {
+          "include": "#math"
+        },
+        {
+          "include": "#comments"
+        },
+        {
+          "include": "#string"
+        },
+        {
+          "include": "#raw"
+        },
+        {
+          "include": "#groups"
+        },
+        {
+          "include": "#number"
+        },
+        {
+          "name": "keyword.control.typst",
+          "match": "\\b(?:let|if|else|for|in|while|return|set|show|import|include|as|break|continue|context|not|and|or)\\b"
+        },
+        {
+          "name": "constant.language.typst",
+          "match": "\\b(?:true|false|none|auto)\\b"
+        },
+        {
+          "name": "entity.name.function.typst",
+          "match": "[[:alpha:]_][\\w-]*(?=\\()"
+        },
+        {
+          "name": "variable.parameter.typst",
+          "match": "[[:alpha:]_][\\w-]*(?=:)"
+        },
+        {
+          "name": "entity.name.tag.typst",
+          "match": "<[\\w.:-]+>"
+        },
+        {
+          "name": "keyword.operator.typst",
+          "match": "=>|\\.\\.|[-+*/=<>!]+"
+        },
+        {
+          "name": "variable.other.typst",
+          "match": "[[:alpha:]_][\\w-]*"
+        }
       ]
     }
   }
