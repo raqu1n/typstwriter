@@ -100,9 +100,6 @@ const help = new Map<string, readonly [string, string]>([
 ] as const);
 
 export function activateLanguage(context: vscode.ExtensionContext) {
-    if (vscode.extensions.getExtension('myriad-dreamin.tinymist')?.isActive) {
-        return;
-    }
     const index = new ReferenceIndex();
     const watcher = vscode.workspace.createFileSystemWatcher('**/*.{typ,bib}');
     const invalidate = (uri: vscode.Uri) => index.invalidate(uri);
@@ -113,7 +110,13 @@ export function activateLanguage(context: vscode.ExtensionContext) {
         watcher.onDidDelete(invalidate),
         vscode.workspace.onDidChangeTextDocument(event => invalidate(event.document.uri)),
         vscode.workspace.onDidCloseTextDocument(document => invalidate(document.uri)),
-        vscode.languages.registerCompletionItemProvider(selector, referenceProvider(index), '@', '<'),
+        vscode.languages.registerCompletionItemProvider(selector, referenceProvider(index), '@', '<')
+    );
+    // Project references use the same root as the PDF even with Tinymist active.
+    if (vscode.extensions.getExtension('myriad-dreamin.tinymist')?.isActive) {
+        return;
+    }
+    context.subscriptions.push(
         vscode.languages.registerHoverProvider(selector, {
             provideHover(document, position) {
                 const range = document.getWordRangeAtPosition(position, /#[\w-]+/);
