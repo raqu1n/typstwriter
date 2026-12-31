@@ -72,6 +72,8 @@
     "esbuild": "^0.25.0",
     "markdown-it": "^14.1.0",
     "pdfjs-dist": "4.10.38",
+    "vscode-oniguruma": "^2.0.1",
+    "vscode-textmate": "^9.4.1",
     "typescript": "5.9.3"
   }
 }
