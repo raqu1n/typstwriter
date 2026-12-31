@@ -26,7 +26,7 @@ function skipComment(source: string, start: number): number {
 /** Extract literal paths only. Actual compiler reads supplement dynamic dependencies. */
 export function dependencies(source: string, file: string, sandbox: string): Dependencies {
     const edges: Dependencies = { includes: [], imports: [], bibliographies: [] };
-    const tokens = /\/\/[^\n]*|\/\*|\x60+|\\.|"(?:\\.|[^"\\])*"|\b(include|import|bibliography)\b\s*(?:\(\s*)?("(?:\\.|[^"\\])*")/g;
+    const tokens = /\/\/[^\n]*|\/\*|\x60+|\\.|"(?:\\.|[^"\\])*"|\bbibliography\s*\(\s*\(|\b(include|import|bibliography)\b\s*(?:\(\s*)?("(?:\\.|[^"\\])*")/g;
     let match: RegExpExecArray | null;
     while ((match = tokens.exec(source))) {
         if (match[0] === '/*') {
@@ -35,30 +35,35 @@ export function dependencies(source: string, file: string, sandbox: string): Dep
             const end = source.indexOf(match[0], tokens.lastIndex);
             if (end === -1) break;
             tokens.lastIndex = end + match[0].length;
-        } else if (match[2]) {
-            let value: string;
-            try {
-                value = JSON.parse(match[2]);
-            } catch {
-                continue;
+        } else if (match[0].startsWith('bibliography') && !match[2]) {
+            // Parse the tuple within the lexer so comments and raw text stay skipped.
+            const item = /\s+|,|\/\/[^\n]*|\/\*|"(?:\\.|[^"\\])*"/y;
+            item.lastIndex = tokens.lastIndex;
+            let part: RegExpExecArray | null;
+            while ((part = item.exec(source))) {
+                if (part[0] === '/*') item.lastIndex = skipComment(source, item.lastIndex);
+                if (part[0].startsWith('"')) append('bibliography', part[0]);
+                tokens.lastIndex = item.lastIndex;
             }
-            if (value.startsWith('@')) continue;
-            const target = value.startsWith('/')
-                ? path.resolve(sandbox, value.slice(1))
-                : path.resolve(path.dirname(file), value);
-            if (match[1] === 'bibliography') edges.bibliographies.push(target);
-            else if (match[1] === 'include') edges.includes.push(target);
-            else edges.imports.push(target);
+        } else if (match[2]) {
+            append(match[1], match[2]);
         }
     }
-    // Typst accepts a tuple of bibliography paths as well as a single string.
-    for (const list of source.matchAll(/#bibliography\s*\(\s*\(([^)]*)\)/g)) {
-        for (const match of list[1].matchAll(/"([^"]+\.bib)"/gi)) {
-            const value = match[1];
-            edges.bibliographies.push(value.startsWith('/')
-                ? path.resolve(sandbox, value.slice(1))
-                : path.resolve(path.dirname(file), value));
+
+    function append(kind: string, literal: string) {
+        let value: string;
+        try {
+            value = JSON.parse(literal);
+        } catch {
+            return;
         }
+        if (value.startsWith('@')) return;
+        const target = value.startsWith('/')
+            ? path.resolve(sandbox, value.slice(1))
+            : path.resolve(path.dirname(file), value);
+        if (kind === 'bibliography') edges.bibliographies.push(target);
+        else if (kind === 'include') edges.includes.push(target);
+        else edges.imports.push(target);
     }
     return edges;
 }

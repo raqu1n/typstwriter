@@ -117,15 +117,25 @@ export async function resolveRoot(source: vscode.Uri): Promise<vscode.Uri | unde
     if (roots.size === 1) return vscode.Uri.file([...roots][0]!);
 
     const key = source.toString();
-    let selection = selections.get(key);
-    if (!selection) {
-        const candidates = [...roots].map(file => path.relative(folder.fsPath, file));
-        selection = Promise.resolve(vscode.window.showQuickPick(candidates, {
-            title: 'Choose a root for ' + path.basename(source.fsPath)
-        })).then(choice => choice ? vscode.Uri.joinPath(folder, choice) : undefined);
-        selections.set(key, selection);
+    const previous = selections.get(key);
+    if (previous) {
+        const root = await previous;
+        if (root && roots.has(root.fsPath)) return root;
+        if (selections.get(key) === previous) selections.delete(key);
     }
-    return selection;
+
+    const candidates = [...roots].map(file => path.relative(folder.fsPath, file));
+    const selection = Promise.resolve(vscode.window.showQuickPick(candidates, {
+        title: 'Choose a root for ' + path.basename(source.fsPath)
+    })).then(choice => choice ? vscode.Uri.file(path.resolve(folder.fsPath, choice)) : undefined);
+    selections.set(key, selection);
+    let choice: vscode.Uri | undefined;
+    try {
+        choice = await selection;
+        return choice;
+    } finally {
+        if (selections.get(key) === selection && !choice) selections.delete(key);
+    }
 }
 
 export async function projectFiles(source: vscode.Uri): Promise<vscode.Uri[]> {
