@@ -1,3 +1,4 @@
+import { renderMarkdown } from './markdown';
 import * as vscode from 'vscode';
 import MarkdownIt from 'markdown-it';
 import * as path from 'node:path';
@@ -181,16 +182,9 @@ export function activatePreview(context: vscode.ExtensionContext, onPdf: vscode.
             panel.title = path.basename(doc.fileName) + ' — Preview';
             const folder = vscode.Uri.file(path.dirname(doc.fileName));
             panel.webview.options = { enableScripts: true, localResourceRoots: [dist, folder] };
-            renderer.renderer.rules.image = (tokens, idx, options, _env, self) => {
-                const token = tokens[idx];
-                const src = token.attrGet('src') ?? '';
-                if (!/^[\w+-]+:|^[/\\]/.test(src)) {
-                    const image = vscode.Uri.joinPath(folder, decodeURI(src));
-                    token.attrSet('src', panel!.webview.asWebviewUri(image).toString());
-                }
-                return self.renderToken(tokens, idx, options);
-            };
-            markdown.send({ kind: 'markdown', html: renderer.render(doc.getText()) });
+            const html = renderMarkdown(renderer, doc.getText(), image =>
+                panel.webview.asWebviewUri(vscode.Uri.joinPath(folder, image)).toString());
+            markdown.send({ kind: 'markdown', html });
             return;
         }
         if (switched && panel && !displayed) {
