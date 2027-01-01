@@ -16,16 +16,36 @@ function inside(root: string, file: string): boolean {
 async function makeEdit(document: vscode.TextDocument, transfer: vscode.DataTransfer, token: vscode.CancellationToken) {
     if (!vscode.workspace.isTrusted || document.uri.scheme !== 'file') return;
     const files: { file: vscode.DataTransferFile; extension: string }[] = [];
-    const seen = new Set<vscode.DataTransferFile>();
+    const seen = new Set<string>();
     for (const [mime, item] of transfer) {
         const file = item.asFile();
-        if (!file || seen.has(file)) continue;
+        if (!file) continue;
+        const key = file.uri?.toString() ?? mime + ':' + file.name;
+        if (seen.has(key)) continue;
         const extension = path.extname(file.name).toLowerCase() || types[mime.toLowerCase()];
         if (!extension || !supported.has(extension)) continue;
-        seen.add(file);
+        seen.add(key);
         files.push({ file, extension });
     }
-    if (!files.length) return;
+    const uriList = transfer.get('text/uri-list');
+    if (uriList) {
+        for (const line of (await uriList.asString()).split(/\r?\n/)) {
+            if (!line || line.startsWith('#')) continue;
+            let uri: vscode.Uri;
+            try {
+                uri = vscode.Uri.parse(line, true);
+            } catch {
+                continue;
+            }
+            if (uri.scheme !== 'file' || seen.has(uri.toString())) continue;
+            const name = path.basename(uri.fsPath);
+            const extension = path.extname(name).toLowerCase();
+            if (!supported.has(extension)) continue;
+            seen.add(uri.toString());
+            files.push({ file: { name, uri, data: () => vscode.workspace.fs.readFile(uri) }, extension });
+        }
+    }
+    if (!files.length || token.isCancellationRequested) return;
     const root = await resolveRoot(document.uri);
     if (!root || token.isCancellationRequested) return;
     const sandbox = sandboxFor(root);
@@ -84,15 +104,6 @@ export function registerImageInsertion(context: vscode.ExtensionContext) {
                 edit.additionalEdit = result.edit;
                 return [edit];
             }
-        }, { pasteMimeTypes: kinds, providedPasteEditKinds: [vscode.DocumentDropOrPasteEditKind.Empty] }),
-        vscode.languages.registerDocumentDropEditProvider(selector, {
-            async provideDocumentDropEdits(document, _position, transfer, token) {
-                const result = await makeEdit(document, transfer, token);
-                if (!result) return;
-                const edit = new vscode.DocumentDropEdit(result.snippet, 'Insert Typst figure');
-                edit.additionalEdit = result.edit;
-                return edit;
-            }
-        }, { dropMimeTypes: kinds })
+        }, { pasteMimeTypes: kinds, providedPasteEditKinds: [vscode.DocumentDropOrPasteEditKind.Empty] })
     );
 }
