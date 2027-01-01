@@ -5,6 +5,8 @@
 TypstWriter helps you write multi-file Typst documents in VS Code. 
 It builds the root document, displays the PDF alongside your source, and keeps headings and references within reach.
 
+![A Typst chapter beside its PDF preview with the document outline](assets/screenshots/editor-preview.png)
+
 ## Requirements
 
 - Typst in PATH
@@ -18,6 +20,8 @@ It builds the root document, displays the PDF alongside your source, and keeps h
 - Search and zoom using the PDF toolbar.
 - Type `@` for bibliography keys and document labels. Typst highlighting and heading folding help while editing.
 - Paste a supported image to save it in the configured directory and insert a figure with an editable caption.
+
+![Citation and cross-reference suggestions while editing a chapter](assets/screenshots/reference-completion.png)
 
 ## Project settings
 
