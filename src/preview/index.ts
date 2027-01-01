@@ -30,7 +30,14 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline:1px so
 .zoom-value span { position:absolute; right:5px; font-size:12px; pointer-events:none; }
 input, select { box-sizing:border-box; height:28px; border:1px solid var(--vscode-input-border, transparent);
   border-radius:5px; padding:0 8px; background:var(--vscode-input-background); color:var(--vscode-input-foreground); font:inherit; }
-select { background:var(--vscode-dropdown-background); color:var(--vscode-dropdown-foreground); border-color:var(--vscode-dropdown-border, transparent); }
+.zoom-menu { position:relative; }
+.zoom-menu button { text-align:left; padding:0 8px; width:100%; color:inherit; }
+#zoom-mode, .zoom-options { background:var(--vscode-dropdown-background, var(--vscode-editor-background, #252526));
+  color:var(--vscode-dropdown-foreground, var(--vscode-foreground, #ddd)); border:1px solid var(--vscode-dropdown-border, #7776); border-radius:4px; }
+#zoom-mode::after { content:"⌄"; margin-left:8px; }
+.zoom-options { position:absolute; top:100%; left:0; z-index:2; padding:3px; white-space:nowrap; box-shadow:0 3px 8px #0004; }
+.zoom-options[hidden] { display:none; }
+.zoom-options button { display:block; }
 input::placeholder { color:var(--vscode-input-placeholderForeground); }
  .search-field { position:relative; display:flex; align-items:center; min-width:0; }
 .search-icon { position:absolute; left:10px; width:11px; height:11px; box-sizing:border-box;
@@ -46,7 +53,9 @@ canvas { display:block; width:100% }
 <body><header hidden aria-label="PDF toolbar">
 <div class="zoom-controls"><button value="-0.2" aria-label="Zoom out" title="Zoom out">−</button>
 <label class="zoom-value"><input type="text" inputmode="decimal" aria-label="Zoom percentage" title="Zoom percentage"><span aria-hidden="true">%</span></label><button value="0.2" aria-label="Zoom in" title="Zoom in">+</button>
-<select aria-label="Zoom mode"><option value="manual" hidden disabled>Custom</option><option value="width">Fit Width</option><option value="page">Fit Page</option><option value="actual">Actual Size</option></select></div>
+<div class="zoom-menu"><button id="zoom-mode" aria-expanded="false" aria-controls="zoom-options" title="Zoom mode">Actual Size</button>
+<div class="zoom-options" id="zoom-options" hidden><button data-mode="width">Fit Width</button>
+<button data-mode="page">Fit Page</button><button data-mode="actual">Actual Size</button></div></div></div>
 <div class="search-controls"><div class="search-field"><span class="search-icon" aria-hidden="true"></span><input type="search" aria-label="Search PDF" placeholder="Find in PDF"></div><span id="matches" role="status" aria-live="polite"></span><button id="previous" disabled aria-label="Previous match" title="Previous match">↑</button><button id="next" disabled aria-label="Next match" title="Next match">↓</button></div></header>
 <main></main><script type="module" src="${assets}/viewer.js"></script></body></html>`;
 }
