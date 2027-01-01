@@ -12,7 +12,15 @@ const positions = new Map<string, { scroll: number; zoom: number; mode: string }
 let key = '';
 let zoom = 1;
 let mode = 'actual';
-const zoomMode = toolbar.querySelector("select")!;
+const zoomMode = toolbar.querySelector<HTMLButtonElement>('#zoom-mode')!;
+const options = toolbar.querySelector<HTMLElement>('#zoom-options')!;
+function showOptions(open: boolean) {
+    options.hidden = !open;
+    zoomMode.setAttribute('aria-expanded', String(open));
+}
+function updateModeLabel() {
+    zoomMode.textContent = options.querySelector<HTMLButtonElement>('button[data-mode="' + mode + '"]')?.textContent ?? 'Custom';
+}
 const zoomInput = toolbar.querySelector<HTMLInputElement>('.zoom-value input')!;
 let revision = 0;
 // A status message can arrive between two builds. Keep the
@@ -150,7 +158,7 @@ async function receive(message: PreviewMessage) {
     const state = positions.get(key);
     zoom = state?.zoom ?? 1;
     mode = state?.mode ?? 'actual';
-    zoomMode.value = mode;
+    updateModeLabel();
     main.textContent = 'Loading PDF…';
     worker ??= startWorker();
     await Promise.all([worker, released]);
@@ -205,7 +213,7 @@ toolbar.querySelectorAll<HTMLButtonElement>('button[value]').forEach(button => {
 
 function updateZoomMode() {
     mode = Math.round(zoom * 100) === 100 ? 'actual' : 'manual';
-    zoomMode.value = mode;
+    updateModeLabel();
 }
 
 function applyZoomInput() {
@@ -330,10 +338,28 @@ window.addEventListener('keydown', event => {
         navigate(event.shiftKey ? -1 : 1);
     }
 });
-zoomMode.onchange = () => {
-    mode = zoomMode.value;
-    if (active) void render(active, main.scrollTop);
-};
+zoomMode.onclick = () => showOptions(options.hidden);
+options.querySelectorAll('button').forEach(button => {
+    button.onclick = () => {
+        mode = button.dataset.mode!;
+        updateModeLabel();
+        showOptions(false);
+        zoomMode.focus();
+        if (active) void render(active, main.scrollTop);
+    };
+});
+document.addEventListener('pointerdown', event => {
+    if (!zoomMode.parentElement!.contains(event.target as Node)) showOptions(false);
+});
+document.addEventListener('focusin', event => {
+    if (!zoomMode.parentElement!.contains(event.target as Node)) showOptions(false);
+});
+document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && !options.hidden) {
+        showOptions(false);
+        zoomMode.focus();
+    }
+});
 let resizeTimer: ReturnType<typeof setTimeout>;
 window.addEventListener('resize', () => {
     clearTimeout(resizeTimer);
