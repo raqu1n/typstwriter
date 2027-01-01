@@ -40,7 +40,7 @@
       "contents": "Open a Typst file to see document headings.\n[Select Root](command:typstWorkshop.selectRoot)"
     }],
     "views": {
-      "explorer": [{ "id": "typstWorkshop.outline", "name": "Typst Outline" }]
+      "explorer": [{ "id": "typstWorkshop.outline", "name": "Typst Outline" }, { "id": "typstWorkshop.reviewNotes", "name": "Typst Review Notes" }]
     },
     "configuration": {
       "title": "Typst Workshop",

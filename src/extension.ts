@@ -1,4 +1,5 @@
 import { registerImageInsertion } from './images';
+import { registerReviewNotes } from './review';
 import type { ExtensionContext } from 'vscode';
 import { activateBuilds } from './builds';
 import { registerFolding } from './language/folding';
@@ -10,5 +11,6 @@ export function activate(context: ExtensionContext): void {
     activatePreview(context, builds.onPdf);
     activateLanguage(context);
     registerFolding(context);
+    registerReviewNotes(context);
     registerImageInsertion(context);
 }
