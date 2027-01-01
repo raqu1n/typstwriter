@@ -1,22 +1,47 @@
-# Developing Typst Workshop
+# Developing TypstWriter
 
-Use Node.js 22.14 or newer, VS Code 1.100+ and Typst on PATH. The fixture targets Typst 0.15.1. Open a trusted folder with a main Typst file and its chapters.
+The extension uses strict TypeScript and runs in a VS Code extension host. The PDF viewer runs in a webview and uses the bundled PDF.js worker.
 
-The local branches share a scaffold. Apply the following feature commits together in a development checkout before running the full extension.
+## Prerequisites
 
-| Branch | Scope |
+- Node.js 22.14 or newer and npm.
+- Typst on PATH for integration tests
+
+Open a trusted local workspace. Set `typstWorkshop.executable` if VS Code cannot find Typst.
+
+## Setup and checks
+
+Run these commands from the repository root.
+
+```sh
+npm ci
+npm run check
+npm test
+npm run build
+npm run pack
+```
+
+`check` runs the TypeScript compiler without emitting files. `test` runs the unit and integration suites, including a real Typst compile. `build` type-checks and bundles the extension and viewer into `dist/`. `pack` builds and creates a VSIX in the repository root. Packaging uses EXTENSION.md as the extension details page. README.md is the repository overview.
+
+The VSIX filename contains the version in `package.json`. Install a local build with `code --install-extension ./typstwriter-<version>.vsix --force`, then reload the editor window.
+
+## Debugging
+
+Open the repository in VS Code and run **Launch TypstWriter** from Run and Debug. The launch configuration builds the extension and opens `test/fixtures/thesis` in an Extension Development Host. The **TypstWriter** output channel contains compiler output.
+
+For manual verification, open `chapters/results.typ` in the fixture and check that the root PDF opens. Check `@intro` and `@lovelace` completion, introduce and repair a syntax error, and select **Measurements** in Typst Outline. Test PDF search and zoom, then paste an image and check the resulting figure and saved path. Disable automatic compilation and preview to verify the manual commands. Use an isolated headless display for host tests when available.
+
+## Repository layout
+
+| Path | Responsibility |
 | --- | --- |
-| feat/typst-workshop | Manifest, activation, packaging and fixture |
-| feat/project-builds | Root selection, project files and compiler |
-| feat/typst-language | Grammar and editor assistance |
-| feat/companion-preview | Outline and PDF viewer |
+| `src/extension.ts` | Extension activation and service registration. |
+| `src/projects/` | Root selection and project dependency discovery. |
+| `src/builds/` | Compilation, build scheduling, and diagnostics. |
+| `src/language/` and `syntaxes/` | Completions, editor assistance, folding, and TextMate grammar. |
+| `src/images/` | Image paste and figure insertion. |
+| `src/navigation/` and `src/preview/` | Heading hierarchy, Explorer tree, and preview coordination. |
+| `src/viewer/` | PDF webview rendering and controls. |
+| `test/unit/`, `test/integration/`, `test/fixtures/` | Focused tests, compiler checks, and sample project. |
 
-Run `npm ci`, then `npm run check` for strict type checking, `npm test` for compiler and bundling smoke checks and `npm run build` for development assets. Use `npm run pack` to create a VSIX. The launch configuration runs the build and opens the fixture in an Extension Development Host.
-
-## Manual acceptance
-
-1. Open chapters/results.typ. Confirm the PDF shows the whole thesis. Run Typst Workshop: Select Root if the folder contains multiple candidate roots.
-2. Enter @ and check for intro and lovelace. Undo the edit. Verify highlighting works with other Typst extensions disabled.
-3. Save a syntax error. Check Problems, then repair and save. Check the PDF refreshes.
-4. Click Measurements in the Explorer outline. Scroll the PDF manually, then type within Measurements. Check the viewer stays put until a section change.
-6. Disable autoPreview and autoCompile in settings. Check the manual preview and compile commands.
+Run affected checks before proposing changes. Use short Conventional Commits and follow [AGENTS.md](AGENTS.md) for branch and collaboration conventions.

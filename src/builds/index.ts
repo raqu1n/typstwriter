@@ -33,7 +33,7 @@ function activeSource(): vscode.Uri | undefined {
 
 export function activateBuilds(context: vscode.ExtensionContext) {
     const published = new vscode.EventEmitter<Artifact>();
-    const output = vscode.window.createOutputChannel('Typst Workshop');
+    const output = vscode.window.createOutputChannel('TypstWriter');
     const problems = new Problems();
     const sessions = new Map<string, Session>();
     const lifetime = new AbortController();
@@ -44,7 +44,7 @@ export function activateBuilds(context: vscode.ExtensionContext) {
         if (lifetime.signal.aborted) return;
         const message = error instanceof Error ? error.message : String(error);
         output.appendLine(message);
-        void vscode.window.showErrorMessage('Typst Workshop: ' + message);
+        void vscode.window.showErrorMessage('TypstWriter: ' + message);
     }
 
     async function build(session: Session, signal: AbortSignal) {

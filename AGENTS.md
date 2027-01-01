@@ -1,4 +1,4 @@
-# Working on Typst Workshop
+# Working on TypstWriter
 
 Keep the root `PLAN.md` local and untracked. Consult it when available before changing architecture or feature boundaries. The repository is in the planning and scaffolding stage. Add verified setup, build, type-check, lint, test and packaging commands here as tooling lands. Record supported VS Code, Typst and language provider versions when selected.
 

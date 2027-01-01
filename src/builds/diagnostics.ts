@@ -3,7 +3,7 @@ import * as vscode from 'vscode';
 import { sandboxFor } from '../projects';
 
 export class Problems implements vscode.Disposable {
-    private readonly collection = vscode.languages.createDiagnosticCollection('Typst Workshop');
+    private readonly collection = vscode.languages.createDiagnosticCollection('TypstWriter');
     private readonly projects = new Map<string, Map<string, vscode.Diagnostic[]>>();
 
     update(root: vscode.Uri, stderr: string): void {

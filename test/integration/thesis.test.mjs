@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { build } from 'esbuild';
 
-const folder = mkdtempSync(join(tmpdir(), 'typst-workshop-'));
+const folder = mkdtempSync(join(tmpdir(), 'typstwriter-'));
 test.after(() => rmSync(folder, { recursive: true, force: true }));
 
 test('compile the multi-file thesis and preserve PDF bookmarks', () => {

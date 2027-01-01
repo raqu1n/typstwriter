@@ -52,7 +52,7 @@ async function makeEdit(document: vscode.TextDocument, transfer: vscode.DataTran
     const setting = vscode.workspace.getConfiguration('typstWorkshop', root).get<string>('imageDirectory', 'images');
     const directory = path.resolve(path.dirname(root.fsPath), setting);
     if (!inside(sandbox, directory)) {
-        void vscode.window.showErrorMessage('Typst Workshop: Image directory must be inside the Typst project root.');
+        void vscode.window.showErrorMessage('TypstWriter: Image directory must be inside the Typst project root.');
         return;
     }
     const edit = new vscode.WorkspaceEdit();

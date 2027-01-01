@@ -1,9 +1,10 @@
 {
-  "name": "typst-workshop",
-  "displayName": "Typst Workshop",
+  "name": "typstwriter",
+  "displayName": "TypstWriter",
   "icon": "assets/icon.png",
   "description": "Build and navigate multi-file Typst documents with a companion preview.",
   "publisher": "raqu1n",
+  "repository": { "type": "git", "url": "https://github.com/raqu1n/typstwriter.git" },
   "version": "0.1.21",
   "private": true,
   "engines": { "vscode": "^1.100.0" },
@@ -27,14 +28,14 @@
       "path": "./syntaxes/typst.tmLanguage.json"
     }],
     "commands": [
-      { "command": "typstWorkshop.showOutline", "title": "Typst Workshop: Show Document Outline" },
-      { "command": "typstWorkshop.compile", "title": "Typst Workshop: Compile Root" },
-      { "command": "typstWorkshop.selectRoot", "title": "Typst Workshop: Select Root" },
-      { "command": "typstWorkshop.clearRoot", "title": "Typst Workshop: Clear Root" },
-      { "command": "typstWorkshop.listFonts", "title": "Typst Workshop: List Fonts" },
-      { "command": "typstWorkshop.runCommand", "title": "Typst Workshop: Run Typst Command" },
-      { "command": "typstWorkshop.restartBuild", "title": "Typst Workshop: Restart Build" },
-      { "command": "typstWorkshop.showPreview", "title": "Typst Workshop: Show Preview" }
+      { "command": "typstWorkshop.showOutline", "title": "TypstWriter: Show Document Outline" },
+      { "command": "typstWorkshop.compile", "title": "TypstWriter: Compile Root" },
+      { "command": "typstWorkshop.selectRoot", "title": "TypstWriter: Select Root" },
+      { "command": "typstWorkshop.clearRoot", "title": "TypstWriter: Clear Root" },
+      { "command": "typstWorkshop.listFonts", "title": "TypstWriter: List Fonts" },
+      { "command": "typstWorkshop.runCommand", "title": "TypstWriter: Run Typst Command" },
+      { "command": "typstWorkshop.restartBuild", "title": "TypstWriter: Restart Build" },
+      { "command": "typstWorkshop.showPreview", "title": "TypstWriter: Show Preview" }
     ],
     "viewsWelcome": [{
       "view": "typstWorkshop.outline",
@@ -44,7 +45,7 @@
       "explorer": [{ "id": "typstWorkshop.outline", "name": "Typst Outline" }]
     },
     "configuration": {
-      "title": "Typst Workshop",
+      "title": "TypstWriter",
       "properties": {
         "typstWorkshop.executable": { "type": "string", "default": "typst", "description": "Typst executable on the extension host." },
         "typstWorkshop.rootFile": { "type": "string", "default": "", "description": "Main Typst file relative to the workspace folder." },
@@ -63,7 +64,7 @@
     "check": "tsc --noEmit",
     "build": "npm run check && node build.mjs",
     "vscode:prepublish": "npm run build",
-    "pack": "vsce package --no-dependencies --allow-missing-repository --skip-license --readme-path DEVELOPMENT.md",
+    "pack": "vsce package --no-dependencies --allow-missing-repository --skip-license --readme-path EXTENSION.md",
     "test": "node --test test/unit/*.test.mjs test/integration/*.test.mjs"
   },
   "allowScripts": {
