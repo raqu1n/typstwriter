@@ -1,6 +1,7 @@
 {
   "name": "typst-workshop",
   "displayName": "Typst Workshop",
+  "icon": "assets/icon.png",
   "description": "Build and navigate multi-file Typst documents with a companion preview.",
   "publisher": "raqu1n",
   "version": "0.1.20",

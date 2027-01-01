@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  
+  <rect width="256" height="256" rx="48" fill="#181b1f" />
+
+  
+  <path d="M76 34h84l20 20v60H76V34z" fill="#f3f6f8" />
+  
+  <path d="M160 34v20h20l-20-20z" fill="#cbd5df" />
+
+  
+  <g fill="#239dad">
+    
+    <path d="M98 62c-5 0-8 3-8 8v7c0 3-2 5-5 5v4c3 0 5 2 5 5v7c0 5 3 8 8 8v-4c-2.5 0-4-1.5-4-4v-7c0-3-1.5-5.5-4-7 2.5-1.5 4-4 4-7v-7c0-2.5 1.5-4 4-4v-4z" />
+    
+    <path d="M158 62c5 0 8 3 8 8v7c0 3 2 5 5 5v4c-3 0-5 2-5 5v7c0 5-3 8-8 8v-4c2.5 0 4-1.5 4-4v-7c0-3 1.5-5.5 4-7-2.5-1.5-4-4-4-7v-7c0-2.5-1.5-4-4-4v-4z" />
+    
+    <path d="M122 52h10v14h10v8h-10v20c0 3 1.5 4.5 4.5 4.5h5.5v8h-7c-8 0-13-4.5-13-12.5V74h-7v-8h7V52z" />
+  </g>
+
+  
+  <path d="M52 104h16v8H52v22a6 6 0 0 1-12 0v-20a10 10 0 0 1 10-10z" fill="#cbd5df" />
+  
+  <rect x="196" y="106" width="14" height="22" rx="4" fill="#176975" />
+
+  
+  <rect x="58" y="104" width="140" height="24" rx="6" fill="#1b7f8c" />
+  <rect x="64" y="110" width="128" height="10" rx="4" fill="#181b1f" />
+  
+  <rect x="68" y="112" width="120" height="4" rx="2" fill="#e2e8f0" />
+  <rect x="92" y="108" width="8" height="12" rx="2" fill="#239dad" />
+  <rect x="156" y="108" width="8" height="12" rx="2" fill="#239dad" />
+
+  
+  <path d="M52 128h152l14 70a14 14 0 0 1-14 16H52a14 14 0 0 1-14-16l14-70z" fill="#239dad" />
+  
+  <path d="M38.5 198a14 14 0 0 0 13.5 16h152a14 14 0 0 0 13.5-16H38.5z" fill="#176975" />
+
+  
+  <rect x="62" y="142" width="132" height="58" rx="10" fill="#124e58" />
+
+  
+  <g fill="#e2e8f0">
+    <circle cx="80" cy="156" r="6" />
+    <circle cx="96" cy="156" r="6" />
+    <circle cx="112" cy="156" r="6" />
+    <circle cx="128" cy="156" r="6" />
+    <circle cx="144" cy="156" r="6" />
+    <circle cx="160" cy="156" r="6" />
+    <circle cx="176" cy="156" r="6" />
+  </g>
+
+  
+  <g fill="#7fd1dc">
+    <circle cx="88" cy="172" r="6" />
+    <circle cx="104" cy="172" r="6" />
+    <circle cx="120" cy="172" r="6" />
+    <circle cx="136" cy="172" r="6" />
+    <circle cx="152" cy="172" r="6" />
+    <circle cx="168" cy="172" r="6" />
+  </g>
+
+  
+  <rect x="92" y="184" width="72" height="10" rx="5" fill="#e2e8f0" />
+</svg>
