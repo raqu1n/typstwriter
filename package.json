@@ -3,7 +3,7 @@
   "displayName": "Typst Workshop",
   "description": "Build and navigate multi-file Typst documents with a companion preview.",
   "publisher": "raqu1n",
-  "version": "0.1.18",
+  "version": "0.1.19",
   "private": true,
   "engines": { "vscode": "^1.100.0" },
   "categories": ["Programming Languages", "Other"],
@@ -47,6 +47,7 @@
       "properties": {
         "typstWorkshop.executable": { "type": "string", "default": "typst", "description": "Typst executable on the extension host." },
         "typstWorkshop.rootFile": { "type": "string", "default": "", "description": "Main Typst file relative to the workspace folder." },
+        "typstWorkshop.imageDirectory": { "type": "string", "default": "images", "description": "Image directory relative to the document root." },
         "typstWorkshop.fontPaths": { "type": "array", "items": { "type": "string" }, "default": [], "description": "Additional font directories." },
         "typstWorkshop.inputs": { "type": "object", "additionalProperties": { "type": "string" }, "default": {}, "description": "Values for sys.inputs." },
         "typstWorkshop.extraArgs": { "type": "array", "items": { "type": "string" }, "default": [], "description": "Additional compiler arguments, one token per item." },
