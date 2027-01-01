@@ -31,7 +31,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline:1px so
 input, select { box-sizing:border-box; height:28px; border:1px solid var(--vscode-input-border, transparent);
   border-radius:5px; padding:0 8px; background:var(--vscode-input-background); color:var(--vscode-input-foreground); font:inherit; }
 .zoom-menu { position:relative; }
-.zoom-menu button { text-align:left; padding:0 8px; width:100%; color:inherit; }
+.zoom-menu button { font:inherit; font-size:var(--vscode-font-size, 13px); text-align:left; padding:0 8px; width:100%; color:inherit; }
 #zoom-mode, .zoom-options { background:var(--vscode-dropdown-background, var(--vscode-editor-background, #252526));
   color:var(--vscode-dropdown-foreground, var(--vscode-foreground, #ddd)); border:1px solid var(--vscode-dropdown-border, #7776); border-radius:4px; }
 #zoom-mode::after { content:"⌄"; margin-left:8px; }
